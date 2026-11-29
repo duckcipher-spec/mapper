@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="glass_card_radius">26dp</dimen>
+    <dimen name="glass_card_radius_large">28dp</dimen>
+    <dimen name="glass_inner_radius">16dp</dimen>
+    <dimen name="glass_stroke_width">1dp</dimen>
+    <dimen name="glass_shadow_elevation">10dp</dimen>
+    <dimen name="glass_overlay_elevation">14dp</dimen>
+    <dimen name="glass_blur_radius">18dp</dimen>
+    <dimen name="space_xs">6dp</dimen>
+    <dimen name="space_sm">10dp</dimen>
+    <dimen name="space_md">16dp</dimen>
+    <dimen name="space_lg">22dp</dimen>
+    <dimen name="touch_target_min">48dp</dimen>
+    <dimen name="nav_rail_item_size">48dp</dimen>
+    <dimen name="ring_hold_size">140dp</dimen>
+</resources>

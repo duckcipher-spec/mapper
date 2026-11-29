@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="20dp">
+
+    <com.relicmp.noxora.ui.components.GlassCardView
+        android:layout_width="460dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        app:glassCornerRadius="28dp"
+        app:glassOverlayMode="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="24dp">
+
+            <TextView
+                android:id="@+id/tv_dialog_game_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/how_to_play_title"
+                android:textAppearance="@style/TextAppearance.Relic.Headline" />
+
+            <TextView
+                android:id="@+id/tv_dialog_steps"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:lineSpacingExtra="4dp"
+                android:text="@string/how_to_play_steps"
+                android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+            <com.relicmp.noxora.ui.components.RingProgressButton
+                android:id="@+id/btn_hold_launch_ring"
+                android:layout_width="136dp"
+                android:layout_height="136dp"
+                android:layout_marginTop="18dp"
+                app:ringHoldMode="true"
+                app:ringStrokeWidth="8dp" />
+
+            <TextView
+                android:id="@+id/tv_hold_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="@string/how_to_play_hold_label"
+                android:textColor="@color/accent_orange_end"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btn_dialog_cancel"
+                style="@style/Widget.Relic.GlassPillButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/common_cancel" />
+        </LinearLayout>
+    </com.relicmp.noxora.ui.components.GlassCardView>
+</FrameLayout>

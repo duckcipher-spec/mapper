@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_gradient_start">#ECEDF1</color>
+    <color name="bg_gradient_end">#DADCE4</color>
+    <color name="bg_blob_lavender">#78A9AEC8</color>
+    <color name="bg_blob_cool">#66B4BCD6</color>
+    <color name="bg_blob_warm">#29FF9A1F</color>
+
+    <color name="glass_fill_card">#ADFFFFFF</color>
+    <color name="glass_fill_pill">#BFFFFFFF</color>
+    <color name="glass_fill_subtle">#80FFFFFF</color>
+    <color name="glass_fill_overlay">#E3FFFFFF</color>
+    <color name="glass_fill_overlay_chip">#CCFFFFFF</color>
+    <color name="glass_stroke_inner">#E6FFFFFF</color>
+    <color name="glass_stroke_subtle">#2414161B</color>
+    <color name="glass_stroke_overlay">#4014161B</color>
+    <color name="glass_shadow">#1A14161B</color>
+
+    <color name="accent_orange_start">#FF9A1F</color>
+    <color name="accent_orange_end">#F06A00</color>
+    <color name="accent_orange_solid">#F57C00</color>
+    <color name="accent_orange_tint">#1FFF8A14</color>
+    <color name="accent_orange_stroke">#99FF8A14</color>
+
+    <color name="text_primary">#14161B</color>
+    <color name="text_secondary">#7A7F8C</color>
+    <color name="text_on_accent">#FFFFFF</color>
+
+    <color name="ring_track">#1F14161B</color>
+    <color name="chip_inactive_bg">#75FFFFFF</color>
+    <color name="divider_subtle">#1414161B</color>
+    <color name="scrim_dialog">#4714161B</color>
+    <color name="node_active_fill">#D9FFFFFF</color>
+    <color name="node_edit_stroke">#FF8A14</color>
+</resources>

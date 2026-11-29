@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="8dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/perm_title"
+                    android:textAppearance="@style/TextAppearance.Relic.Headline" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/perm_subtitle"
+                    android:textAppearance="@style/TextAppearance.Relic.Body" />
+            </LinearLayout>
+
+            <com.relicmp.noxora.ui.components.GlassCardView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:glassPillShape="true">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="14dp"
+                    android:paddingTop="8dp"
+                    android:paddingEnd="16dp"
+                    android:paddingBottom="8dp">
+
+                    <com.relicmp.noxora.ui.components.RingProgressButton
+                        android:id="@+id/ring_perm_total"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        app:ringHoldMode="false"
+                        app:ringStrokeWidth="4dp" />
+
+                    <TextView
+                        android:id="@+id/tv_perm_summary"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:textAppearance="@style/TextAppearance.Relic.Title" />
+                </LinearLayout>
+            </com.relicmp.noxora.ui.components.GlassCardView>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/container_permission_cards"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="vertical" />
+    </LinearLayout>
+</ScrollView>

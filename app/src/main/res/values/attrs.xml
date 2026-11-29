@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="GlassCardView">
+        <attr name="glassCornerRadius" format="dimension" />
+        <attr name="glassOverlayMode" format="boolean" />
+        <attr name="glassPillShape" format="boolean" />
+        <attr name="glassBlurRadius" format="dimension" />
+    </declare-styleable>
+
+    <declare-styleable name="RingProgressButton">
+        <attr name="ringProgress" format="float" />
+        <attr name="ringStrokeWidth" format="dimension" />
+        <attr name="ringHoldMode" format="boolean" />
+    </declare-styleable>
+</resources>

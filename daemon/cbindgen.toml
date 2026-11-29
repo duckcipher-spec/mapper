@@ -1,0 +1,15 @@
+language = "C"
+include_guard = "RELIC_PROTOCOL_GENERATED_H"
+cpp_compat = true
+autogen_warning = ""
+
+[export]
+include = [
+    "RelicControlHeader",
+    "RelicHandshakePayload",
+    "RelicModePayload",
+    "RelicTelemetryPayload",
+    "RelicRawInputEvent",
+    "RelicTouchCommand",
+    "RelicSharedRingHeader"
+]

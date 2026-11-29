@@ -1,0 +1,743 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/overlay_panel_backdrop"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="16dp">
+
+    <com.relicmp.noxora.ui.components.GlassCardView
+        android:id="@+id/overlay_panel_card"
+        android:layout_width="640dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="center"
+        android:maxWidth="680dp"
+        app:glassCornerRadius="26dp"
+        app:glassOverlayMode="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:padding="16dp">
+
+            <ScrollView
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingEnd="10dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/overlay_col_settings"
+                        android:textAppearance="@style/TextAppearance.Relic.Title" />
+
+                    <TextView
+                        android:id="@+id/tv_cursor_speed_val"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/overlay_cursor_speed"
+                        android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+                    <SeekBar
+                        android:id="@+id/seek_cursor_speed"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:max="40"
+                        android:progress="10"
+                        android:progressTint="@color/accent_orange_solid"
+                        android:thumbTint="@color/accent_orange_solid" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/overlay_cursor_color"
+                        android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+                    <LinearLayout
+                        android:id="@+id/row_cursor_colors"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:orientation="horizontal" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/overlay_cursor_model"
+                        android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+                    <LinearLayout
+                        android:id="@+id/row_cursor_models"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:orientation="horizontal" />
+
+                    <TextView
+                        android:id="@+id/tv_menu_opacity_val"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/overlay_menu_opacity"
+                        android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+                    <SeekBar
+                        android:id="@+id/seek_menu_opacity"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:max="85"
+                        android:progress="77"
+                        android:progressTint="@color/accent_orange_solid"
+                        android:thumbTint="@color/accent_orange_solid" />
+
+                    <TextView
+                        android:id="@+id/tv_cursor_opacity_val"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/overlay_cursor_opacity"
+                        android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+                    <SeekBar
+                        android:id="@+id/seek_cursor_opacity"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:max="85"
+                        android:progress="81"
+                        android:progressTint="@color/accent_orange_solid"
+                        android:thumbTint="@color/accent_orange_solid" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/switch_hide_mapping"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:minHeight="48dp"
+                        android:text="@string/overlay_hide_mapping"
+                        android:textColor="@color/text_primary"
+                        android:textSize="12sp"
+                        app:thumbTint="@color/accent_orange_solid"
+                        app:trackTint="@color/accent_orange_tint" />
+
+                    <Button
+                        android:id="@+id/btn_overlay_exit"
+                        style="@style/Widget.Relic.PrimaryPillButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/overlay_btn_exit" />
+                </LinearLayout>
+            </ScrollView>
+
+            <View
+                android:layout_width="1dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="6dp"
+                android:background="@color/divider_subtle" />
+
+            <ScrollView
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="10dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/tab_overlay_mapping"
+                            style="@style/Widget.Relic.PrimaryPillButton"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:minHeight="48dp"
+                            android:text="@string/overlay_tab_mapping" />
+
+                        <Button
+                            android:id="@+id/tab_overlay_filter"
+                            style="@style/Widget.Relic.GlassPillButton"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:minHeight="48dp"
+                            android:text="@string/overlay_tab_filter" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/section_overlay_filter"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <com.google.android.material.switchmaterial.SwitchMaterial
+                            android:id="@+id/switch_filter_enabled"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:text="@string/filter_toggle_enable"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
+                            app:thumbTint="@color/accent_orange_solid"
+                            app:trackTint="@color/accent_orange_tint" />
+
+                        <LinearLayout
+                            android:id="@+id/preview_filter_banner"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/bg_glass_input"
+                            android:orientation="vertical"
+                            android:padding="12dp">
+
+                            <TextView
+                                android:id="@+id/tv_filter_preview_title"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textColor="@color/text_primary"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tv_filter_preview_desc"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:textAppearance="@style/TextAppearance.Relic.Body"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="@string/filter_presets_title"
+                            android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+                        <LinearLayout
+                            android:id="@+id/container_filter_presets"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:orientation="vertical" />
+
+                        <TextView
+                            android:id="@+id/tv_filter_intensity_val"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+                        <SeekBar
+                            android:id="@+id/seek_filter_intensity"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:max="100"
+                            android:progress="60"
+                            android:progressTint="@color/accent_orange_solid"
+                            android:thumbTint="@color/accent_orange_solid" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="@string/filter_tech_note"
+                            android:textAppearance="@style/TextAppearance.Relic.Body"
+                            android:textSize="11sp" />
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:layout_marginTop="12dp"
+                            android:layout_marginBottom="12dp"
+                            android:background="@color/divider_subtle" />
+
+                        <include layout="@layout/include_display_override_section" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/section_overlay_mapping"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btn_mapping_add"
+                            style="@style/Widget.Relic.PrimaryPillButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/overlay_btn_add" />
+
+                        <Button
+                            android:id="@+id/btn_mapping_save"
+                            style="@style/Widget.Relic.GlassPillButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:text="@string/overlay_btn_save" />
+
+                        <Button
+                            android:id="@+id/btn_mapping_close"
+                            style="@style/Widget.Relic.GlassPillButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:text="@string/overlay_btn_close" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/overlay_double_tap_hint"
+                        android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+                    <TextView
+                        android:id="@+id/tv_mapping_warning"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/bg_chip_active"
+                        android:padding="8dp"
+                        android:textColor="@color/accent_orange_end"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/container_node_type_picker"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="vertical"
+                        android:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/container_selected_node_editor"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_glass_input"
+                        android:orientation="vertical"
+                        android:padding="12dp"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:id="@+id/tv_selected_node_title"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="@style/TextAppearance.Relic.Title" />
+
+                        <LinearLayout
+                            android:id="@+id/container_key_capture_banner"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/bg_chip_active"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:padding="8dp"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:id="@+id/tv_key_capture_countdown"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:textColor="@color/accent_orange_end"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/btn_cancel_key_capture"
+                                style="@style/Widget.Relic.GlassPillButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="36dp"
+                                android:layout_marginStart="6dp"
+                                android:minHeight="36dp"
+                                android:paddingStart="10dp"
+                                android:paddingEnd="10dp"
+                                android:text="@string/common_cancel" />
+                        </LinearLayout>
+
+                        <Button
+                            android:id="@+id/btn_capture_node_key"
+                            style="@style/Widget.Relic.GlassPillButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp" />
+
+                        <LinearLayout
+                            android:id="@+id/group_joystick_controls"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="vertical"
+                            android:visibility="gone">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal">
+
+                                <Button
+                                    android:id="@+id/btn_joy_up"
+                                    style="@style/Widget.Relic.GlassPillButton"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1" />
+
+                                <Button
+                                    android:id="@+id/btn_joy_down"
+                                    style="@style/Widget.Relic.GlassPillButton"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="6dp"
+                                    android:layout_weight="1" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:orientation="horizontal">
+
+                                <Button
+                                    android:id="@+id/btn_joy_left"
+                                    style="@style/Widget.Relic.GlassPillButton"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1" />
+
+                                <Button
+                                    android:id="@+id/btn_joy_right"
+                                    style="@style/Widget.Relic.GlassPillButton"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="6dp"
+                                    android:layout_weight="1" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tv_node_size_val"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+                        <SeekBar
+                            android:id="@+id/seek_node_size"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:max="120"
+                            android:progress="24"
+                            android:progressTint="@color/accent_orange_solid"
+                            android:thumbTint="@color/accent_orange_solid" />
+
+                        <LinearLayout
+                            android:id="@+id/group_macro_controls"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="vertical"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:id="@+id/tv_macro_interval_val"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+                            <SeekBar
+                                android:id="@+id/seek_macro_interval"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:max="999"
+                                android:progress="39"
+                                android:progressTint="@color/accent_orange_solid"
+                                android:thumbTint="@color/accent_orange_solid" />
+
+                            <EditText
+                                android:id="@+id/et_macro_interval"
+                                style="@style/Widget.Relic.GlassInput"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:hint="1 - 1000 ms"
+                                android:inputType="number" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="@string/node_macro_stage7_note"
+                                android:textAppearance="@style/TextAppearance.Relic.Body"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/group_view_controls"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="vertical"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/view_param_title"
+                                android:textColor="@color/text_primary"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tv_view_area_summary"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:textAppearance="@style/TextAppearance.Relic.Body"
+                                android:textSize="11sp" />
+
+                            <TextView
+                                android:id="@+id/tv_view_live_preview"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:background="@drawable/bg_chip_active"
+                                android:padding="8dp"
+                                android:textColor="@color/accent_orange_end"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tv_view_sens_x"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+                            <SeekBar
+                                android:id="@+id/seek_view_sens_x"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:max="100"
+                                android:progress="45"
+                                android:progressTint="@color/accent_orange_solid"
+                                android:thumbTint="@color/accent_orange_solid" />
+
+                            <TextView
+                                android:id="@+id/tv_view_sens_y"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+                            <SeekBar
+                                android:id="@+id/seek_view_sens_y"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:max="100"
+                                android:progress="40"
+                                android:progressTint="@color/accent_orange_solid"
+                                android:thumbTint="@color/accent_orange_solid" />
+
+                            <TextView
+                                android:id="@+id/tv_view_accel"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+                            <SeekBar
+                                android:id="@+id/seek_view_accel"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:max="40"
+                                android:progress="5"
+                                android:progressTint="@color/accent_orange_solid"
+                                android:thumbTint="@color/accent_orange_solid" />
+
+                            <TextView
+                                android:id="@+id/tv_view_cutoff"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+                            <SeekBar
+                                android:id="@+id/seek_view_cutoff"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:max="78"
+                                android:progress="12"
+                                android:progressTint="@color/accent_orange_solid"
+                                android:thumbTint="@color/accent_orange_solid" />
+
+                            <TextView
+                                android:id="@+id/tv_view_beta"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+                            <SeekBar
+                                android:id="@+id/seek_view_beta"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:max="40"
+                                android:progress="4"
+                                android:progressTint="@color/accent_orange_solid"
+                                android:thumbTint="@color/accent_orange_solid" />
+
+                            <TextView
+                                android:id="@+id/tv_view_aim_assist"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+                            <SeekBar
+                                android:id="@+id/seek_view_aim_assist"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:max="100"
+                                android:progress="35"
+                                android:progressTint="@color/accent_orange_solid"
+                                android:thumbTint="@color/accent_orange_solid" />
+
+                            <com.google.android.material.switchmaterial.SwitchMaterial
+                                android:id="@+id/switch_view_aim_pc"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:minHeight="48dp"
+                                android:text="@string/view_aim_pc"
+                                android:textColor="@color/text_primary"
+                                android:textSize="12sp"
+                                app:thumbTint="@color/accent_orange_solid"
+                                app:trackTint="@color/accent_orange_tint" />
+
+                            <com.google.android.material.switchmaterial.SwitchMaterial
+                                android:id="@+id/switch_view_anti_stutter"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="48dp"
+                                android:text="@string/view_anti_stutter"
+                                android:textColor="@color/text_primary"
+                                android:textSize="12sp"
+                                app:thumbTint="@color/accent_orange_solid"
+                                app:trackTint="@color/accent_orange_tint" />
+
+                            <TextView
+                                android:id="@+id/tv_view_joy_excl"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+                            <SeekBar
+                                android:id="@+id/seek_view_joy_excl"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:max="35"
+                                android:progress="16"
+                                android:progressTint="@color/accent_orange_solid"
+                                android:thumbTint="@color/accent_orange_solid" />
+
+                            <TextView
+                                android:id="@+id/tv_view_edit_g_slider"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:textAppearance="@style/TextAppearance.Relic.Body" />
+
+                            <SeekBar
+                                android:id="@+id/seek_view_edit_g_slider"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:max="100"
+                                android:progress="50"
+                                android:progressTint="@color/accent_orange_solid"
+                                android:thumbTint="@color/accent_orange_solid" />
+
+                            <Button
+                                android:id="@+id/btn_view_edit_g_key"
+                                style="@style/Widget.Relic.GlassPillButton"
+                                android:layout_width="match_parent"
+                                android:layout_height="48dp"
+                                android:layout_marginTop="6dp" />
+
+                            <Button
+                                android:id="@+id/btn_view_edit_g_toggle"
+                                style="@style/Widget.Relic.PrimaryPillButton"
+                                android:layout_width="match_parent"
+                                android:layout_height="48dp"
+                                android:layout_marginTop="6dp"
+                                android:text="@string/view_edit_g_toggle_now" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:text="@string/node_view_stage6_note"
+                                android:textAppearance="@style/TextAppearance.Relic.Body"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <Button
+                            android:id="@+id/btn_delete_selected_node"
+                            style="@style/Widget.Relic.GlassPillButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="@string/common_delete"
+                            android:textColor="@color/accent_orange_end" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/container_nodes_list"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="vertical" />
+                    </LinearLayout>
+                </LinearLayout>
+            </ScrollView>
+        </LinearLayout>
+    </com.relicmp.noxora.ui.components.GlassCardView>
+</FrameLayout>

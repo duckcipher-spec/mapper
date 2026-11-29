@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/overlay_handle_root"
+    android:layout_width="52dp"
+    android:layout_height="52dp"
+    android:background="@drawable/bg_overlay_circle_handle"
+    android:clickable="true"
+    android:focusable="false">
+
+    <View
+        android:id="@+id/overlay_handle_dot"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_orange_orb" />
+</FrameLayout>
