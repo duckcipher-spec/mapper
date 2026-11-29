@@ -1127,7 +1127,7 @@ class OverlayWindowController(
 
     private fun showInlineTypePicker(xPx: Float?, yPx: Float?) {
         val root = panelView ?: return
-        val picker = root.findViewById<LinearLayout>(R.id.container_node_type_picker)
+        val picker = root.findViewById<LinearLayout>(R.id.container_node_type_picker) ?: return
         picker.tag = if (xPx != null && yPx != null) Pair(xPx, yPx) else null
         picker.visibility = if (xPx != null && yPx != null) {
             View.VISIBLE
@@ -1201,7 +1201,7 @@ class OverlayWindowController(
 
     private fun refreshNodesListInPanel() {
         val root = panelView ?: return
-        val list = root.findViewById<LinearLayout>(R.id.container_nodes_list)
+        val list = root.findViewById<LinearLayout>(R.id.container_nodes_list) ?: return
         list.removeAllViews()
         val profile = workingProfile ?: return
         for (node in profile.nodes) {
@@ -1256,9 +1256,9 @@ class OverlayWindowController(
 
     private fun updateKeyCaptureBanner() {
         val root = panelView ?: return
-        val banner = root.findViewById<LinearLayout>(R.id.container_key_capture_banner)
-        val tv = root.findViewById<TextView>(R.id.tv_key_capture_countdown)
-        val btnCancel = root.findViewById<Button>(R.id.btn_cancel_key_capture)
+        val banner = root.findViewById<LinearLayout>(R.id.container_key_capture_banner) ?: return
+        val tv = root.findViewById<TextView>(R.id.tv_key_capture_countdown) ?: return
+        val btnCancel = root.findViewById<Button>(R.id.btn_cancel_key_capture) ?: return
         if (activeCaptureTarget == null) {
             banner.visibility = View.GONE
             return
@@ -1293,7 +1293,7 @@ class OverlayWindowController(
 
     private fun bindSelectedNodeEditor() {
         val root = panelView ?: return
-        val box = root.findViewById<LinearLayout>(R.id.container_selected_node_editor)
+        val box = root.findViewById<LinearLayout>(R.id.container_selected_node_editor) ?: return
         val profile = workingProfile ?: return
         val node = profile.nodes.firstOrNull { it.id == selectedNodeId }
         if (node == null) {
