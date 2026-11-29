@@ -162,8 +162,8 @@ class HomeFragment : Fragment() {
             val pad = (4 * resources.displayMetrics.density).toInt()
             setPadding(0, pad, 0, pad)
         }
-        (listContainer.parent as? ViewGroup)?.let { parent ->
-            val idx = parent.indexOfChild(listContainer).coerceAtLeast(0)
+        (searchInput.parent as? ViewGroup)?.let { parent ->
+            val idx = (parent.indexOfChild(searchInput) + 1).coerceIn(0, parent.childCount)
             parent.addView(filterRow, idx)
         }
 
