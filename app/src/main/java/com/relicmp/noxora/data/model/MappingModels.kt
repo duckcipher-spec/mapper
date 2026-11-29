@@ -106,7 +106,15 @@ data class OverlayCursorConfig(
     val languageCode: String = "id",
     val daemonLaunchMode: String = "ADB",
     val onboardingCompleted: Boolean = false,
-    val autoBackupEnabled: Boolean = true
+    val autoBackupEnabled: Boolean = true,
+    val floatingIconSizeDp: Float = 52f,
+    val panelSizeMode: String = "STANDARD",
+    val panelOpacity: Float = 1.0f,
+    val snapToEdgeEnabled: Boolean = true,
+    val floatingX: Int = -1,
+    val floatingY: Int = -1,
+    val favoriteFeatureIds: List<String> = emptyList(),
+    val recentFeatureIds: List<String> = emptyList()
 )
 
 @JsonClass(generateAdapter = true)

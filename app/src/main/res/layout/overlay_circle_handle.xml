@@ -3,14 +3,16 @@
     android:id="@+id/overlay_handle_root"
     android:layout_width="52dp"
     android:layout_height="52dp"
-    android:background="@drawable/bg_overlay_circle_handle"
+    android:background="@drawable/bg_noxora_floating_logo"
     android:clickable="true"
-    android:focusable="false">
+    android:focusable="false"
+    android:padding="4dp">
 
-    <View
-        android:id="@+id/overlay_handle_dot"
-        android:layout_width="18dp"
-        android:layout_height="18dp"
-        android:layout_gravity="center"
-        android:background="@drawable/bg_orange_orb" />
+    <ImageView
+        android:id="@+id/overlay_handle_logo"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="NOXORA"
+        android:scaleType="centerCrop"
+        android:src="@drawable/ic_relic_mouse_pro_1795906122451" />
 </FrameLayout>

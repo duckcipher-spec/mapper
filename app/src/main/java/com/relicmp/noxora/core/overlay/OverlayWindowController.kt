@@ -93,6 +93,8 @@ class OverlayWindowController(
     private var canvasView: FrameLayout? = null
     private var canvasParams: WindowManager.LayoutParams? = null
     private var panelView: View? = null
+    private var noxoraPanelController: NoxoraOverlayPanelController? = null
+    private var canvasEditMode = false
     private var filterSectionBinder: OverlayVisualFilterSectionBinder? = null
     private var viewConfigBinder: OverlayViewConfigBinder? = null
     private var displayControlsBinder: com.relicmp.noxora.core.display.DisplayControlsBinder? = null
@@ -193,6 +195,7 @@ class OverlayWindowController(
         if (!panelVisible) {
             panelView = null
             panelParams = null
+            noxoraPanelController = null
             filterSectionBinder = null
             viewConfigBinder = null
             displayControlsBinder = null
@@ -240,7 +243,20 @@ class OverlayWindowController(
     }
 
     fun applyOverlayConfig(config: OverlayCursorConfig) {
-        handleView?.alpha = config.handleOpacity.coerceIn(0.2f, 1f)
+        handleView?.let { hv ->
+            hv.alpha = config.handleOpacity.coerceIn(0.2f, 1f)
+            handleParams?.let { hp ->
+                val sz = (config.floatingIconSizeDp.coerceIn(40f, 72f) * hv.resources.displayMetrics.density).toInt()
+                if (hp.width != sz || hp.height != sz) {
+                    hp.width = sz
+                    hp.height = sz
+                    runCatching { windowManager.updateViewLayout(hv, hp) }
+                }
+            }
+        }
+        if (panelVisible) {
+            panelView?.alpha = config.panelOpacity.coerceIn(0.65f, 1f)
+        }
         cursorView?.applyModel(config.cursorModelId, config.cursorColorArgb, config.cursorOpacity)
         cursorView?.setBatterySaver(config.batterySaverEnabled)
         filterView?.setBatterySaver(config.batterySaverEnabled)
@@ -368,28 +384,36 @@ class OverlayWindowController(
     }
 
     private fun attachCrosshairAndHudWindows() {
-        val ch = com.relicmp.noxora.ui.components.CrosshairOverlayView(themedContext)
+        val ch = com.relicmp.noxora.ui.components.CrosshairOverlayView(themedContext).apply {
+            visibility = View.GONE
+        }
         val chParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             cursorWindowFlags(),
             PixelFormat.TRANSLUCENT
-        )
+        ).apply {
+            alpha = 0.78f
+        }
         runCatching {
             windowManager.addView(ch, chParams)
             crosshairView = ch
             crosshairParams = chParams
         }
 
-        val hud = com.relicmp.noxora.ui.components.HudWidgetsOverlayView(themedContext)
+        val hud = com.relicmp.noxora.ui.components.HudWidgetsOverlayView(themedContext).apply {
+            visibility = View.GONE
+        }
         val hudParamsLocal = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             cursorWindowFlags(),
             PixelFormat.TRANSLUCENT
-        )
+        ).apply {
+            alpha = 0.78f
+        }
         runCatching {
             windowManager.addView(hud, hudParamsLocal)
             hudView = hud
@@ -415,7 +439,9 @@ class OverlayWindowController(
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             cursorWindowFlags(),
             PixelFormat.TRANSLUCENT
-        )
+        ).apply {
+            alpha = 0.78f
+        }
         runCatching {
             windowManager.addView(container, params)
             cursor.startChoreographer()
@@ -427,10 +453,17 @@ class OverlayWindowController(
 
     private fun attachTopHandle() {
         val view = inflater.inflate(R.layout.overlay_circle_handle, null)
+        view.findViewById<ImageView>(R.id.overlay_handle_logo)?.apply {
+            clipToOutline = true
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+        }
+        val cfg = profileRepository.overlayConfig.value
         val dm = themedContext.resources.displayMetrics
-        val sizePx = (HANDLE_SIZE_DP * dm.density).toInt()
+        val sizePx = (cfg.floatingIconSizeDp.coerceIn(40f, 72f) * dm.density).toInt()
         val hitSlopPx = HANDLE_HIT_SLOP_DP * dm.density
         val touchSlopPx = android.view.ViewConfiguration.get(themedContext).scaledTouchSlop
+        val maxInitX = (activeGeometry.safeWidthPx - sizePx).coerceAtLeast(0)
+        val maxInitY = (activeGeometry.safeHeightPx - sizePx).coerceAtLeast(0)
         val params = WindowManager.LayoutParams(
             sizePx,
             sizePx,
@@ -439,16 +472,17 @@ class OverlayWindowController(
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = ((activeGeometry.safeWidthPx - sizePx) / 2).coerceAtLeast(0)
-            y = (HANDLE_TOP_MARGIN_DP * dm.density).toInt()
+            x = if (cfg.floatingX >= 0) cfg.floatingX.coerceIn(0, maxInitX) else (12 * dm.density).toInt()
+            y = if (cfg.floatingY >= 0) cfg.floatingY.coerceIn(0, maxInitY) else (HANDLE_TOP_MARGIN_DP * dm.density).toInt()
         }
 
         fun publishHandleBounds() {
+            val curW = params.width.coerceAtLeast(sizePx)
             nativeBridge.updateHandleRect(
                 params.x - hitSlopPx,
                 params.y - hitSlopPx,
-                params.x + sizePx + hitSlopPx,
-                params.y + sizePx + hitSlopPx,
+                params.x + curW + hitSlopPx,
+                params.y + curW + hitSlopPx,
                 true
             )
         }
@@ -459,6 +493,9 @@ class OverlayWindowController(
         var startY = 0
         var dragging = false
         view.setOnTouchListener { v, event ->
+            val curW = params.width.coerceAtLeast(sizePx)
+            val maxX = (activeGeometry.safeWidthPx - curW).coerceAtLeast(0)
+            val maxY = (activeGeometry.safeHeightPx - curW).coerceAtLeast(0)
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downRawX = event.rawX
@@ -476,8 +513,6 @@ class OverlayWindowController(
                         dragging = true
                     }
                     if (dragging) {
-                        val maxX = (activeGeometry.safeWidthPx - sizePx).coerceAtLeast(0)
-                        val maxY = (activeGeometry.safeHeightPx - sizePx).coerceAtLeast(0)
                         params.x = (startX + dx).coerceIn(0, maxX)
                         params.y = (startY + dy).coerceIn(0, maxY)
                         runCatching { windowManager.updateViewLayout(v, params) }
@@ -489,6 +524,15 @@ class OverlayWindowController(
                     v.isPressed = false
                     if (!dragging) {
                         v.performClick()
+                    } else {
+                        if (profileRepository.overlayConfig.value.snapToEdgeEnabled) {
+                            params.x = if (params.x + curW / 2 < activeGeometry.safeWidthPx / 2) 0 else maxX
+                            runCatching { windowManager.updateViewLayout(v, params) }
+                        }
+                        publishHandleBounds()
+                        profileRepository.updateOverlayConfig {
+                            it.copy(floatingX = params.x, floatingY = params.y)
+                        }
                     }
                     true
                 }
@@ -524,7 +568,9 @@ class OverlayWindowController(
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             flags,
             PixelFormat.TRANSLUCENT
-        )
+        ).apply {
+            alpha = if (editable) 1.0f else 0.78f
+        }
 
         val gestureDetector = GestureDetector(themedContext, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent): Boolean = panelVisible
@@ -588,7 +634,16 @@ class OverlayWindowController(
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         }
-        runCatching { windowManager.updateViewLayout(canvas, params) }
+        params.alpha = if (editable) 1.0f else 0.78f
+        runCatching {
+            windowManager.removeViewImmediate(canvas)
+            windowManager.addView(canvas, params)
+        }
+        bringToFront(handleView, handleParams)
+        if (panelVisible) {
+            bringToFront(panelView, panelParams)
+        }
+        bringCursorToFront()
         refreshCanvasNodes()
     }
 
@@ -682,13 +737,55 @@ class OverlayWindowController(
 
     private fun openPanel() {
         if (panelVisible) return
-        val panel = panelView ?: inflater.inflate(R.layout.overlay_panel_two_column, null).also {
-            panelView = it
-            wireTwoColumnPanel(it)
+        val panel = panelView ?: inflater.inflate(R.layout.overlay_noxora_panel, null).also { root ->
+            panelView = root
+            val controller = NoxoraOverlayPanelController(
+                context = themedContext,
+                profileRepository = profileRepository,
+                nativeBridge = nativeBridge,
+                displayOverrideManager = displayOverrideManager,
+                serviceScope = serviceScope,
+                onRequestFocus = { focusable -> setPanelFocusable(focusable) },
+                onMinimize = { dismissPanel() },
+                onClose = { onExitRequested() },
+                onOverlayVisualsChanged = {
+                    applyOverlayConfig(profileRepository.overlayConfig.value)
+                    workingProfile = profileRepository.activeProfile.value
+                    workingProfile?.visualFilter?.let { applyProfileVisualFilter(it) }
+                },
+                onResetFloatingPosition = {
+                    val dmLocal = themedContext.resources.displayMetrics
+                    val defX = (12 * dmLocal.density).toInt()
+                    val defY = (HANDLE_TOP_MARGIN_DP * dmLocal.density).toInt()
+                    profileRepository.updateOverlayConfig { it.copy(floatingX = defX, floatingY = defY) }
+                    handleParams?.let { hp ->
+                        hp.x = defX
+                        hp.y = defY
+                        handleView?.let { hv -> runCatching { windowManager.updateViewLayout(hv, hp) } }
+                    }
+                },
+                onAddNodeRequested = { nodeType ->
+                    addNewNode(nodeType)
+                },
+                onToggleCanvasEditMode = {
+                    canvasEditMode = !canvasEditMode
+                    setCanvasEditable(canvasEditMode)
+                },
+                isCanvasEditMode = { canvasEditMode }
+            )
+            controller.bind(root)
+            noxoraPanelController = controller
         }
+        noxoraPanelController?.renderAll()
+        val cfg = profileRepository.overlayConfig.value
         val dm = themedContext.resources.displayMetrics
-        val panelW = (dm.widthPixels * 0.84f).toInt().coerceIn(320, (700 * dm.density).toInt())
-        val panelH = (dm.heightPixels * 0.78f).toInt().coerceIn(240, dm.heightPixels - (56 * dm.density).toInt())
+        val (wRatio, hRatio) = when (cfg.panelSizeMode) {
+            "COMPACT" -> 0.72f to 0.68f
+            "LARGE" -> 0.94f to 0.88f
+            else -> 0.86f to 0.80f
+        }
+        val panelW = (dm.widthPixels * wRatio).toInt().coerceIn(300, dm.widthPixels - (16 * dm.density).toInt())
+        val panelH = (dm.heightPixels * hRatio).toInt().coerceIn(240, dm.heightPixels - (32 * dm.density).toInt())
         val params = WindowManager.LayoutParams(
             panelW,
             panelH,
@@ -742,17 +839,13 @@ class OverlayWindowController(
             windowManager.addView(panel, params)
             panelParams = params
             panelVisible = true
-            setCanvasEditable(true)
+            canvasEditMode = false
+            setCanvasEditable(false)
             bringCursorToFront()
             panel.alpha = 0f
-            MotionSpring.alphaTo(panel, 1f)
+            MotionSpring.alphaTo(panel, cfg.panelOpacity.coerceIn(0.65f, 1f))
             nativeBridge.updateOverlayRect(left, top, left + panelW, top + panelH, true)
             nativeBridge.setMode(com.relicmp.noxora.domain.protocol.RelicBinaryProtocol.MODE_UI)
-            refreshCursorColorSwatches(panel)
-            refreshCursorModelButtons(panel)
-            refreshNodesListInPanel()
-            bindSelectedNodeEditor()
-            filterSectionBinder?.render(currentVisualFilterConfig())
         }
     }
 
@@ -773,6 +866,7 @@ class OverlayWindowController(
         detachView(panelView)
         panelParams = null
         panelVisible = false
+        canvasEditMode = false
         setCanvasEditable(false)
         nativeBridge.updateOverlayRect(0f, 0f, 0f, 0f, false)
     }
