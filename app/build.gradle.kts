@@ -28,10 +28,6 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
-        }
-
         if (hasNdkToolchain) {
             externalNativeBuild {
                 cmake {
@@ -96,6 +92,15 @@ android {
         }
     }
 
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
     testOptions { unitTests { isIncludeAndroidResources = true } }
     dependenciesInfo {
         includeInApk = false
@@ -116,7 +121,8 @@ tasks.register("buildRustDaemon") {
         }
         val targets = listOf(
             "arm64-v8a" to "aarch64-linux-android",
-            "armeabi-v7a" to "armv7-linux-androideabi"
+            "armeabi-v7a" to "armv7-linux-androideabi",
+            "x86_64" to "x86_64-linux-android"
         )
         for ((abi, rustTriple) in targets) {
             val outDir = File(jniLibsDir, abi)
