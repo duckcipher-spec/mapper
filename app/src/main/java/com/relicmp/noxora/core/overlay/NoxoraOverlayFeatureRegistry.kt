@@ -264,9 +264,12 @@ object NoxoraOverlayFeatureRegistry {
             supportsToggle = false,
             statusText = { ctx ->
                 val p = ctx.profile?.displayPreset
-                if (p?.enabled == true) "Preset ${p.scalePercent}%" else "Resolusi Asli"
+                if (p != null && p.presetId != "original") "Preset ${p.presetId}" else "Resolusi Asli"
             },
-            isActive = { ctx -> ctx.profile?.displayPreset?.enabled == true }
+            isActive = { ctx ->
+                val p = ctx.profile?.displayPreset
+                p != null && p.presetId != "original"
+            }
         ),
         NoxoraFeatureDef(
             id = "quick_presets",
@@ -343,3 +346,4 @@ object NoxoraOverlayFeatureRegistry {
         )
     )
 }
+

@@ -639,9 +639,17 @@ class OverlayWindowController(
             windowManager.removeViewImmediate(canvas)
             windowManager.addView(canvas, params)
         }
-        bringToFront(handleView, handleParams)
-        if (panelVisible) {
-            bringToFront(panelView, panelParams)
+        if (handleView != null && handleParams != null) {
+            runCatching {
+                windowManager.removeViewImmediate(handleView)
+                windowManager.addView(handleView, handleParams)
+            }
+        }
+        if (panelVisible && panelView != null && panelParams != null) {
+            runCatching {
+                windowManager.removeViewImmediate(panelView)
+                windowManager.addView(panelView, panelParams)
+            }
         }
         bringCursorToFront()
         refreshCanvasNodes()

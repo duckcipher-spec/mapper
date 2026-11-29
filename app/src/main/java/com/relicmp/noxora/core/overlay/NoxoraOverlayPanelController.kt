@@ -38,7 +38,7 @@ import com.relicmp.noxora.data.model.VisualFilterConfigData
 import com.relicmp.noxora.data.repository.ProfileRepository
 import com.relicmp.noxora.data.serializer.ProfileImportResult
 import com.relicmp.noxora.data.serializer.ProfileSerializer
-import com.relicmp.noxora.domain.display.DisplayOverridePreset
+import com.relicmp.noxora.domain.display.DisplayPresetId
 import com.relicmp.noxora.domain.filter.VisualFilterPresetRegistry
 import com.relicmp.noxora.domain.presets.PresetTemplateId
 import com.relicmp.noxora.domain.presets.QuickStartPresetCatalog
@@ -513,12 +513,16 @@ class NoxoraOverlayPanelController(
             }
             "display_override" -> {
                 container.addView(secondaryButton("Preset 70%") {
-                    displayOverrideManager.applyPreset(DisplayOverridePreset.SCALE_70)
-                    renderContent()
+                    serviceScope.launch {
+                        displayOverrideManager.applyPreset(DisplayPresetId.PCT_70, 0, 0, 0)
+                        renderContent()
+                    }
                 })
                 container.addView(secondaryButton("Preset 80%") {
-                    displayOverrideManager.applyPreset(DisplayOverridePreset.SCALE_80)
-                    renderContent()
+                    serviceScope.launch {
+                        displayOverrideManager.applyPreset(DisplayPresetId.PCT_80, 0, 0, 0)
+                        renderContent()
+                    }
                 })
                 container.addView(accentButton("Kembalikan Resolusi Asli") {
                     displayOverrideManager.restoreOriginalAsync("Overlay Control Center")
@@ -758,3 +762,4 @@ class NoxoraOverlayPanelController(
         nativeBridge = nativeBridge
     )
 }
+
