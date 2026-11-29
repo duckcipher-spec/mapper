@@ -43,6 +43,7 @@ import com.relicmp.noxora.domain.filter.VisualFilterPresetRegistry
 import com.relicmp.noxora.domain.presets.PresetTemplateId
 import com.relicmp.noxora.domain.presets.QuickStartPresetCatalog
 import com.relicmp.noxora.domain.qr.ProfileQrCodec
+import com.relicmp.noxora.domain.validator.JoystickDirection
 import com.relicmp.noxora.domain.validator.KeyCodeFormatter
 import com.relicmp.noxora.ui.components.MotionSpring
 import kotlinx.coroutines.CoroutineScope
@@ -56,6 +57,23 @@ enum class NoxoraSidebarTab(val label: String) {
     SETTINGS("Settings")
 }
 
+interface NoxoraMappingEditorBridge {
+    fun getWorkingProfile(): GameProfileData?
+    fun getSelectedNodeId(): String?
+    fun selectNode(nodeId: String)
+    fun addNode(type: MappingNodeType)
+    fun deleteSelectedNode()
+    fun updateSelectedNodeSize(sizeDp: Float)
+    fun updateSelectedMacroInterval(intervalMs: Int)
+    fun saveProfile()
+    fun startKeyCaptureForNode(nodeId: String)
+    fun startKeyCaptureForJoystick(nodeId: String, direction: JoystickDirection)
+    fun startKeyCaptureForEditG()
+    fun cancelKeyCapture()
+    fun isKeyCaptureActive(): Boolean
+    fun getCaptureRemainingSec(): Int
+}
+
 class NoxoraOverlayPanelController(
     private val context: Context,
     private val profileRepository: ProfileRepository,
@@ -67,7 +85,7 @@ class NoxoraOverlayPanelController(
     private val onClose: () -> Unit,
     private val onOverlayVisualsChanged: () -> Unit,
     private val onResetFloatingPosition: () -> Unit,
-    private val onAddNodeRequested: (MappingNodeType) -> Unit,
+    private val mappingBridge: NoxoraMappingEditorBridge,
     private val onToggleCanvasEditMode: () -> Unit,
     private val isCanvasEditMode: () -> Boolean
 ) {
@@ -88,11 +106,11 @@ class NoxoraOverlayPanelController(
         val widthDp = dm.widthPixels / d
         val sidebarScroll = root.findViewById<ScrollView>(R.id.scroll_noxora_sidebar)
         sidebarScroll.layoutParams = sidebarScroll.layoutParams.apply {
-            width = ((if (widthDp < 480f) 116f else 148f) * d).toInt()
+            width = ((if (widthDp < 480f) 104f else 118f) * d).toInt()
         }
 
         root.findViewById<View>(R.id.btn_noxora_minimize).setOnClickListener { onMinimize() }
-        root.findViewById<View>(R.id.btn_noxora_close).setOnClickListener { onClose() }
+        root.findViewById<View>(R.id.btn_noxora_close).setOnClickListener { showExitConfirmation() }
 
         val searchBox = root.findViewById<EditText>(R.id.et_noxora_search)
         searchBox.setOnTouchListener { _, _ ->
@@ -117,6 +135,12 @@ class NoxoraOverlayPanelController(
         renderAll()
     }
 
+    fun openMappingEditor() {
+        activeTab = NoxoraSidebarTab.ALL_FEATURES
+        activeFeatureId = "mapping_canvas"
+        renderAll()
+    }
+
     fun renderAll() {
         val root = rootView ?: return
         val statusTv = root.findViewById<TextView>(R.id.tv_noxora_service_status)
@@ -127,6 +151,52 @@ class NoxoraOverlayPanelController(
         dot.alpha = if (running) 1f else 0.45f
         renderSidebar()
         renderContent()
+    }
+
+    private fun showExitConfirmation() {
+        val root = rootView ?: return
+        val container = root.findViewById<LinearLayout>(R.id.container_noxora_content)
+        val pageTitle = root.findViewById<TextView>(R.id.tv_noxora_page_title)
+        val pageCount = root.findViewById<TextView>(R.id.tv_noxora_page_count)
+        pageTitle.text = "Konfirmasi Keluar"
+        pageCount.text = "NOXORA"
+        container.removeAllViews()
+
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_noxora_card)
+            setPadding((14 * d).toInt(), (14 * d).toInt(), (14 * d).toInt(), (14 * d).toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (10 * d).toInt() }
+        }
+        card.addView(TextView(context).apply {
+            text = "Apakah kamu mau keluar dari aplikasi?"
+            textSize = 14f
+            setTextColor(0xFFFFFFFF.toInt())
+        })
+        card.addView(TextView(context).apply {
+            text = "Overlay NOXORA dan service latar belakang akan dihentikan."
+            textSize = 12f
+            setTextColor(0xFFA5A9B3.toInt())
+            setPadding(0, (6 * d).toInt(), 0, (12 * d).toInt())
+        })
+        val btnRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        btnRow.addView(secondaryButton("Batal") {
+            renderContent()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, (36 * d).toInt(), 1f).apply { marginEnd = (6 * d).toInt() }
+        })
+        btnRow.addView(accentButton("Ya, Keluar") {
+            onClose()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, (36 * d).toInt(), 1f)
+        })
+        card.addView(btnRow)
+        container.addView(card)
     }
 
     private fun renderSidebar() {
@@ -147,6 +217,8 @@ class NoxoraOverlayPanelController(
                     setBackgroundResource(R.drawable.bg_noxora_menu_selected)
                 }
                 setOnClickListener {
+                    root.findViewById<EditText>(R.id.et_noxora_search)?.clearFocus()
+                    onRequestFocus(false)
                     activeTab = tab
                     activeFeatureId = null
                     renderSidebar()
@@ -255,7 +327,7 @@ class NoxoraOverlayPanelController(
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = (8 * d).toInt() }
         }
-        quickRow.addView(accentButton(if (isCanvasEditMode()) "Selesai Edit Canvas" else "Edit Posisi Node") {
+        quickRow.addView(accentButton(if (isCanvasEditMode()) "Deactivate Edit Mode" else "Activate Edit Mode") {
             onToggleCanvasEditMode()
             renderContent()
         }.apply {
@@ -417,28 +489,8 @@ class NoxoraOverlayPanelController(
         val profile = ctx.profile
         val cfg = ctx.overlayConfig
         when (def.id) {
-            "mapping_canvas", "key_capture", "stealth_hud" -> {
-                container.addView(accentButton(if (isCanvasEditMode()) "Nonaktifkan Mode Edit Node" else "Aktifkan Mode Edit Node (Canvas)") {
-                    onToggleCanvasEditMode()
-                    renderContent()
-                })
-                val row = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { topMargin = (8 * d).toInt() }
-                }
-                row.addView(secondaryButton("+ Click") { onAddNodeRequested(MappingNodeType.CLICK) }.apply {
-                    layoutParams = LinearLayout.LayoutParams(0, (36 * d).toInt(), 1f).apply { marginEnd = (4 * d).toInt() }
-                })
-                row.addView(secondaryButton("+ Macro") { onAddNodeRequested(MappingNodeType.MACRO) }.apply {
-                    layoutParams = LinearLayout.LayoutParams(0, (36 * d).toInt(), 1f).apply { marginEnd = (4 * d).toInt() }
-                })
-                row.addView(secondaryButton("+ View") { onAddNodeRequested(MappingNodeType.VIEW) }.apply {
-                    layoutParams = LinearLayout.LayoutParams(0, (36 * d).toInt(), 1f)
-                })
-                container.addView(row)
+            "mapping_canvas", "key_capture", "stealth_hud", "macro_scheduler" -> {
+                renderMappingEditorSection(container)
             }
             "infinity_camera", "one_euro_filter", "aim_assist_pc", "edit_g_mode", "joystick_exclusion", "ads_scope_multiplier", "y_drag_boost" -> {
                 if (profile != null) {
@@ -581,6 +633,198 @@ class NoxoraOverlayPanelController(
                         }
                     }
                 })
+            }
+        }
+    }
+
+    private fun renderMappingEditorSection(container: LinearLayout) {
+        container.addView(accentButton(if (isCanvasEditMode()) "Deactivate Edit Mode" else "Activate Edit Mode (Auto-Minimize)") {
+            onToggleCanvasEditMode()
+            renderContent()
+        })
+
+        val row1 = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (6 * d).toInt() }
+        }
+        listOf(
+            "+ Click" to MappingNodeType.CLICK,
+            "+ Macro" to MappingNodeType.MACRO,
+            "+ View" to MappingNodeType.VIEW,
+            "+ Joystick" to MappingNodeType.JOYSTICK
+        ).forEachIndexed { idx, (label, type) ->
+            row1.addView(secondaryButton(label) {
+                mappingBridge.addNode(type)
+                renderContent()
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(0, (34 * d).toInt(), 1f).apply {
+                    if (idx < 3) marginEnd = (4 * d).toInt()
+                }
+            })
+        }
+        container.addView(row1)
+
+        val row2 = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (8 * d).toInt() }
+        }
+        listOf(
+            "+ Typing" to MappingNodeType.TYPING_MODE,
+            "+ Swipe" to MappingNodeType.SWIPE,
+            "+ Radial" to MappingNodeType.RADIAL_MENU
+        ).forEachIndexed { idx, (label, type) ->
+            row2.addView(secondaryButton(label) {
+                mappingBridge.addNode(type)
+                renderContent()
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(0, (34 * d).toInt(), 1f).apply {
+                    if (idx < 2) marginEnd = (4 * d).toInt()
+                }
+            })
+        }
+        container.addView(row2)
+
+        if (mappingBridge.isKeyCaptureActive()) {
+            val banner = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setBackgroundResource(R.drawable.bg_noxora_menu_selected)
+                setPadding((10 * d).toInt(), (8 * d).toInt(), (10 * d).toInt(), (8 * d).toInt())
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (8 * d).toInt() }
+            }
+            banner.addView(TextView(context).apply {
+                text = "Tekan tombol keyboard/mouse... (${mappingBridge.getCaptureRemainingSec()} dtk)"
+                textSize = 12f
+                setTextColor(0xFFFFFFFF.toInt())
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            banner.addView(secondaryButton("Batal") {
+                mappingBridge.cancelKeyCapture()
+                renderContent()
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, (32 * d).toInt())
+            })
+            container.addView(banner)
+        }
+
+        val working = mappingBridge.getWorkingProfile()
+        val selectedId = mappingBridge.getSelectedNodeId()
+        if (working != null) {
+            container.addView(sectionHeader("Daftar Node (${working.nodes.size})"))
+            for (node in working.nodes) {
+                val keyLabel = when (node.type) {
+                    MappingNodeType.JOYSTICK -> "${KeyCodeFormatter.labelFor(node.keyUp)}/${KeyCodeFormatter.labelFor(node.keyLeft)}/${KeyCodeFormatter.labelFor(node.keyDown)}/${KeyCodeFormatter.labelFor(node.keyRight)}"
+                    MappingNodeType.VIEW -> "EditG ${KeyCodeFormatter.labelFor(working.viewConfig.editGKeyCode)}"
+                    else -> KeyCodeFormatter.labelFor(node.keyCode)
+                }
+                val isSelected = (node.id == selectedId)
+                val itemBtn = Button(context).apply {
+                    text = "${node.type.name} • $keyLabel (Slot ${node.slotId})"
+                    isAllCaps = false
+                    textSize = 12f
+                    setTextColor(Color.WHITE)
+                    setBackgroundResource(if (isSelected) R.drawable.bg_noxora_menu_selected else R.drawable.bg_noxora_card)
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        (36 * d).toInt()
+                    ).apply { bottomMargin = (4 * d).toInt() }
+                    setOnClickListener {
+                        mappingBridge.selectNode(node.id)
+                        renderContent()
+                    }
+                }
+                container.addView(itemBtn)
+            }
+
+            val selectedNode = working.nodes.firstOrNull { it.id == selectedId }
+            if (selectedNode != null) {
+                container.addView(sectionHeader("Konfigurasi Node: ${selectedNode.type.name}"))
+                container.addView(buildInfoCard(
+                    "Posisi & Slot",
+                    "X=${(selectedNode.xNorm * 100).toInt()}% Y=${(selectedNode.yNorm * 100).toInt()}% • Slot ${selectedNode.slotId}",
+                    true
+                ))
+
+                when (selectedNode.type) {
+                    MappingNodeType.JOYSTICK -> {
+                        val jRow = LinearLayout(context).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            layoutParams = LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT
+                            ).apply { bottomMargin = (6 * d).toInt() }
+                        }
+                        listOf(
+                            "Atas: ${KeyCodeFormatter.labelFor(selectedNode.keyUp)}" to JoystickDirection.UP,
+                            "Kiri: ${KeyCodeFormatter.labelFor(selectedNode.keyLeft)}" to JoystickDirection.LEFT,
+                            "Bawah: ${KeyCodeFormatter.labelFor(selectedNode.keyDown)}" to JoystickDirection.DOWN,
+                            "Kanan: ${KeyCodeFormatter.labelFor(selectedNode.keyRight)}" to JoystickDirection.RIGHT
+                        ).forEachIndexed { idx, (lbl, dir) ->
+                            jRow.addView(secondaryButton(lbl) {
+                                mappingBridge.startKeyCaptureForJoystick(selectedNode.id, dir)
+                                renderContent()
+                            }.apply {
+                                layoutParams = LinearLayout.LayoutParams(0, (34 * d).toInt(), 1f).apply {
+                                    if (idx < 3) marginEnd = (4 * d).toInt()
+                                }
+                            })
+                        }
+                        container.addView(jRow)
+                    }
+                    MappingNodeType.VIEW -> {
+                        container.addView(accentButton("Ganti Tombol Edit G: ${KeyCodeFormatter.labelFor(working.viewConfig.editGKeyCode)}") {
+                            mappingBridge.startKeyCaptureForEditG()
+                            renderContent()
+                        })
+                    }
+                    else -> {
+                        container.addView(accentButton("Change / Capture Key (${KeyCodeFormatter.labelFor(selectedNode.keyCode)})") {
+                            mappingBridge.startKeyCaptureForNode(selectedNode.id)
+                            renderContent()
+                        })
+                    }
+                }
+
+                if (selectedNode.type == MappingNodeType.MACRO) {
+                    container.addView(buildSlider("Macro Interval", selectedNode.macroIntervalMs.toFloat(), 1f, 1000f, "%.0f ms") { v ->
+                        mappingBridge.updateSelectedMacroInterval(v.toInt().coerceIn(1, 1000))
+                    })
+                }
+
+                container.addView(buildSlider("Ukuran Node", selectedNode.sizeDp, 36f, 120f, "%.0f dp") { v ->
+                    mappingBridge.updateSelectedNodeSize(v)
+                })
+
+                val actRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = (6 * d).toInt() }
+                }
+                actRow.addView(accentButton("Save Mapping") {
+                    mappingBridge.saveProfile()
+                    Toast.makeText(context, "Mapping tersimpan", Toast.LENGTH_SHORT).show()
+                    renderContent()
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(0, (36 * d).toInt(), 1f).apply { marginEnd = (6 * d).toInt() }
+                })
+                actRow.addView(secondaryButton("Delete Node") {
+                    mappingBridge.deleteSelectedNode()
+                    renderContent()
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(0, (36 * d).toInt(), 1f)
+                })
+                container.addView(actRow)
             }
         }
     }

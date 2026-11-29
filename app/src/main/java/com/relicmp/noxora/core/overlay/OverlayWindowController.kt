@@ -73,6 +73,7 @@ class OverlayWindowController(
     private var panelVisible = false
     private var activeCaptureTarget: KeyCaptureTarget? = null
     private var captureDeadlineMs: Long = 0L
+    private var lastRenderedCaptureSec: Int = -1
     private var selectedNodeId: String? = null
     private var workingProfile: GameProfileData? = null
     private var macroTextWatcher: TextWatcher? = null
@@ -87,14 +88,13 @@ class OverlayWindowController(
     private var cursorParams: WindowManager.LayoutParams? = null
     private var cursorView: CursorOverlayView? = null
     private var crosshairView: com.relicmp.noxora.ui.components.CrosshairOverlayView? = null
-    private var crosshairParams: WindowManager.LayoutParams? = null
     private var hudView: com.relicmp.noxora.ui.components.HudWidgetsOverlayView? = null
-    private var hudParams: WindowManager.LayoutParams? = null
     private var canvasView: FrameLayout? = null
     private var canvasParams: WindowManager.LayoutParams? = null
     private var panelView: View? = null
     private var noxoraPanelController: NoxoraOverlayPanelController? = null
     private var canvasEditMode = false
+    private var pendingTapNorm: Pair<Float, Float>? = null
     private var filterSectionBinder: OverlayVisualFilterSectionBinder? = null
     private var viewConfigBinder: OverlayViewConfigBinder? = null
     private var displayControlsBinder: com.relicmp.noxora.core.display.DisplayControlsBinder? = null
@@ -144,7 +144,6 @@ class OverlayWindowController(
             displayName = "Free Fire"
         )
         attachMappingCanvas(editable = false)
-        attachCrosshairAndHudWindows()
         attachTopHandle()
         attachCursorWindow()
         attached = true
@@ -177,12 +176,8 @@ class OverlayWindowController(
         detachView(canvasView)
         canvasView = null
         canvasParams = null
-        detachView(crosshairView)
         crosshairView = null
-        crosshairParams = null
-        detachView(hudView)
         hudView = null
-        hudParams = null
         cursorView?.stopChoreographer()
         cursorView?.cursorStateProvider = null
         detachView(cursorContainer)
@@ -350,7 +345,9 @@ class OverlayWindowController(
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             filterWindowFlags(),
             PixelFormat.TRANSLUCENT
-        )
+        ).apply {
+            alpha = 0.25f
+        }
         runCatching {
             windowManager.addView(view, params)
             filterView = view
@@ -387,46 +384,22 @@ class OverlayWindowController(
         }
     }
 
-    private fun attachCrosshairAndHudWindows() {
-        val ch = com.relicmp.noxora.ui.components.CrosshairOverlayView(themedContext).apply {
-            visibility = View.GONE
-        }
-        val chParams = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            cursorWindowFlags(),
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            alpha = 0.78f
-        }
-        runCatching {
-            windowManager.addView(ch, chParams)
-            crosshairView = ch
-            crosshairParams = chParams
-        }
-
+    private fun attachCursorWindow() {
+        val container = FrameLayout(themedContext)
         val hud = com.relicmp.noxora.ui.components.HudWidgetsOverlayView(themedContext).apply {
             visibility = View.GONE
         }
-        val hudParamsLocal = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            cursorWindowFlags(),
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            alpha = 0.78f
+        container.addView(hud, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        val ch = com.relicmp.noxora.ui.components.CrosshairOverlayView(themedContext).apply {
+            visibility = View.GONE
         }
-        runCatching {
-            windowManager.addView(hud, hudParamsLocal)
-            hudView = hud
-            hudParams = hudParamsLocal
-        }
-    }
-
-    private fun attachCursorWindow() {
-        val container = FrameLayout(themedContext)
+        container.addView(ch, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
         val cursor = CursorOverlayView(themedContext).apply {
             onFrameMeasuredUs = { frameUs -> nativeBridge.updateFrameTimeUs(frameUs) }
             cursorStateProvider = { outBuf ->
@@ -444,7 +417,7 @@ class OverlayWindowController(
             cursorWindowFlags(),
             PixelFormat.TRANSLUCENT
         ).apply {
-            alpha = 0.78f
+            alpha = 0.50f
         }
         runCatching {
             windowManager.addView(container, params)
@@ -452,6 +425,8 @@ class OverlayWindowController(
             cursorContainer = container
             cursorParams = params
             cursorView = cursor
+            crosshairView = ch
+            hudView = hud
         }
     }
 
@@ -573,23 +548,39 @@ class OverlayWindowController(
             flags,
             PixelFormat.TRANSLUCENT
         ).apply {
-            alpha = if (editable) 1.0f else 0.78f
+            alpha = if (editable) 1.0f else 0.35f
         }
 
         val gestureDetector = GestureDetector(themedContext, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onDown(e: MotionEvent): Boolean = panelVisible
+            override fun onDown(e: MotionEvent): Boolean = canvasEditMode
 
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                if (panelVisible) {
-                    showInlineTypePicker(e.x, e.y)
+                if (canvasEditMode) {
+                    pendingTapNorm = Pair(
+                        (e.x / activeGeometry.safeWidthPx.coerceAtLeast(1)).coerceIn(0.06f, 0.94f),
+                        (e.y / activeGeometry.safeHeightPx.coerceAtLeast(1)).coerceIn(0.06f, 0.94f)
+                    )
+                    if (!panelVisible) {
+                        openPanelToMappingEditor()
+                    } else {
+                        showInlineTypePicker(e.x, e.y)
+                    }
                     return true
                 }
                 return false
             }
 
             override fun onDoubleTap(e: MotionEvent): Boolean {
-                if (panelVisible) {
-                    showInlineTypePicker(e.x, e.y)
+                if (canvasEditMode) {
+                    pendingTapNorm = Pair(
+                        (e.x / activeGeometry.safeWidthPx.coerceAtLeast(1)).coerceIn(0.06f, 0.94f),
+                        (e.y / activeGeometry.safeHeightPx.coerceAtLeast(1)).coerceIn(0.06f, 0.94f)
+                    )
+                    if (!panelVisible) {
+                        openPanelToMappingEditor()
+                    } else {
+                        showInlineTypePicker(e.x, e.y)
+                    }
                     return true
                 }
                 return false
@@ -597,7 +588,7 @@ class OverlayWindowController(
         })
 
         canvas.setOnTouchListener { _, ev ->
-            if (panelVisible) {
+            if (canvasEditMode) {
                 gestureDetector.onTouchEvent(ev)
                 true
             } else {
@@ -638,7 +629,7 @@ class OverlayWindowController(
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         }
-        params.alpha = if (editable) 1.0f else 0.78f
+        params.alpha = if (editable) 1.0f else 0.35f
         runCatching { windowManager.updateViewLayout(canvas, params) }
         if (!editable) {
             canvas.visibility = if (profileRepository.overlayConfig.value.hideMappingVisuals) View.GONE else View.VISIBLE
@@ -652,7 +643,7 @@ class OverlayWindowController(
         val canvas = canvasView ?: return
         canvas.removeAllViews()
         val config = profileRepository.overlayConfig.value
-        if (config.hideMappingVisuals && !panelVisible) {
+        if (config.hideMappingVisuals && !panelVisible && !canvasEditMode) {
             return
         }
         val profile = workingProfile ?: return
@@ -677,26 +668,24 @@ class OverlayWindowController(
             }
             icon.setImageResource(iconForType(node.type))
 
-            if (panelVisible) {
+            if (canvasEditMode) {
                 var startRawX = 0f
                 var startRawY = 0f
                 var origX = 0f
                 var origY = 0f
-                val nodeTapDetector = if (node.type == MappingNodeType.VIEW) {
-                    GestureDetector(themedContext, object : GestureDetector.SimpleOnGestureListener() {
-                        override fun onDoubleTap(e: MotionEvent): Boolean {
-                            selectedNodeId = node.id
-                            filterSectionBinder?.selectTab(filterTab = false)
-                            refreshNodesListInPanel()
-                            bindSelectedNodeEditor()
-                            return true
+                val nodeTapDetector = GestureDetector(themedContext, object : GestureDetector.SimpleOnGestureListener() {
+                    override fun onDoubleTap(e: MotionEvent): Boolean {
+                        selectedNodeId = node.id
+                        if (!panelVisible) {
+                            openPanelToMappingEditor()
+                        } else {
+                            noxoraPanelController?.renderAll()
                         }
-                    })
-                } else {
-                    null
-                }
+                        return true
+                    }
+                })
                 nodeView.setOnTouchListener { v, ev ->
-                    nodeTapDetector?.onTouchEvent(ev)
+                    nodeTapDetector.onTouchEvent(ev)
                     when (ev.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
                             startRawX = ev.rawX
@@ -717,7 +706,11 @@ class OverlayWindowController(
                         }
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                             selectedNodeId = node.id
+                            persistWorkingProfile(syncNative = true)
                             bindSelectedNodeEditor()
+                            if (panelVisible) {
+                                noxoraPanelController?.renderAll()
+                            }
                             true
                         }
                         else -> false
@@ -725,6 +718,23 @@ class OverlayWindowController(
                 }
             }
             canvas.addView(nodeView)
+        }
+    }
+
+    private fun openPanelToMappingEditor() {
+        if (!panelVisible) {
+            openPanel()
+        }
+        noxoraPanelController?.openMappingEditor()
+    }
+
+    private fun persistWorkingProfile(syncNative: Boolean) {
+        val current = workingProfile ?: return
+        val saved = current.copy(updatedAtMs = System.currentTimeMillis())
+        workingProfile = saved
+        profileRepository.saveProfile(saved)
+        if (syncNative) {
+            nativeBridge.applyProfile(saved, profileRepository.overlayConfig.value.cursorSpeed)
         }
     }
 
@@ -765,12 +775,60 @@ class OverlayWindowController(
                         handleView?.let { hv -> runCatching { windowManager.updateViewLayout(hv, hp) } }
                     }
                 },
-                onAddNodeRequested = { nodeType ->
-                    addNewNode(nodeType)
+                mappingBridge = object : NoxoraMappingEditorBridge {
+                    override fun getWorkingProfile(): GameProfileData? = workingProfile
+                    override fun getSelectedNodeId(): String? = selectedNodeId
+                    override fun selectNode(nodeId: String) {
+                        selectedNodeId = nodeId
+                        refreshCanvasNodes()
+                    }
+                    override fun addNode(type: MappingNodeType) {
+                        addNewNode(type)
+                    }
+                    override fun deleteSelectedNode() {
+                        val targetId = selectedNodeId ?: return
+                        val current = workingProfile ?: return
+                        cancelKeyCapture(showNotice = false)
+                        workingProfile = current.copy(nodes = current.nodes.filterNot { it.id == targetId })
+                        selectedNodeId = workingProfile?.nodes?.firstOrNull()?.id
+                        persistWorkingProfile(syncNative = true)
+                        refreshCanvasNodes()
+                    }
+                    override fun updateSelectedNodeSize(sizeDp: Float) {
+                        mutateSelectedNode { it.copy(sizeDp = sizeDp.coerceIn(32f, 140f)) }
+                        persistWorkingProfile(syncNative = true)
+                    }
+                    override fun updateSelectedMacroInterval(intervalMs: Int) {
+                        mutateSelectedNode { it.copy(macroIntervalMs = intervalMs.coerceIn(1, 1000)) }
+                        persistWorkingProfile(syncNative = true)
+                    }
+                    override fun saveProfile() {
+                        persistWorkingProfile(syncNative = true)
+                    }
+                    override fun startKeyCaptureForNode(nodeId: String) {
+                        selectedNodeId = nodeId
+                        startKeyCapture(KeyCaptureTarget.SingleKey(nodeId))
+                    }
+                    override fun startKeyCaptureForJoystick(nodeId: String, direction: JoystickDirection) {
+                        selectedNodeId = nodeId
+                        startKeyCapture(KeyCaptureTarget.JoystickKey(nodeId, direction))
+                    }
+                    override fun startKeyCaptureForEditG() {
+                        startKeyCapture(KeyCaptureTarget.EditGKey)
+                    }
+                    override fun cancelKeyCapture() {
+                        cancelKeyCapture(showNotice = true)
+                    }
+                    override fun isKeyCaptureActive(): Boolean = activeCaptureTarget != null
+                    override fun getCaptureRemainingSec(): Int =
+                        (((captureDeadlineMs - System.currentTimeMillis()).coerceAtLeast(0L) + 999L) / 1000L).toInt()
                 },
                 onToggleCanvasEditMode = {
                     canvasEditMode = !canvasEditMode
                     setCanvasEditable(canvasEditMode)
+                    if (canvasEditMode) {
+                        dismissPanel()
+                    }
                 },
                 isCanvasEditMode = { canvasEditMode }
             )
@@ -780,13 +838,16 @@ class OverlayWindowController(
         noxoraPanelController?.renderAll()
         val cfg = profileRepository.overlayConfig.value
         val dm = themedContext.resources.displayMetrics
-        val (wRatio, hRatio) = when (cfg.panelSizeMode) {
-            "COMPACT" -> 0.72f to 0.68f
-            "LARGE" -> 0.94f to 0.88f
-            else -> 0.86f to 0.80f
+        val (maxWdp, hRatio) = when (cfg.panelSizeMode) {
+            "COMPACT" -> 420f to 0.72f
+            "LARGE" -> 580f to 0.86f
+            else -> 490f to 0.78f
         }
-        val panelW = (dm.widthPixels * wRatio).toInt().coerceIn(300, dm.widthPixels - (16 * dm.density).toInt())
-        val panelH = (dm.heightPixels * hRatio).toInt().coerceIn(240, dm.heightPixels - (32 * dm.density).toInt())
+        val maxAvailW = (dm.widthPixels - (24 * dm.density).toInt()).coerceAtLeast(280)
+        val maxAvailH = (dm.heightPixels - (32 * dm.density).toInt()).coerceAtLeast(240)
+        val panelH = (dm.heightPixels * hRatio).toInt().coerceIn(240, maxAvailH)
+        val targetBoxW = (maxWdp * dm.density).toInt().coerceAtMost((panelH * 1.35f).toInt())
+        val panelW = targetBoxW.coerceIn(300, maxAvailW)
         val params = WindowManager.LayoutParams(
             panelW,
             panelH,
@@ -843,8 +904,7 @@ class OverlayWindowController(
             windowManager.addView(panel, params)
             panelParams = params
             panelVisible = true
-            canvasEditMode = false
-            setCanvasEditable(false)
+            setCanvasEditable(canvasEditMode)
             bringCursorToFront()
             panel.alpha = 0f
             MotionSpring.alphaTo(panel, cfg.panelOpacity.coerceIn(0.65f, 1f))
@@ -867,10 +927,11 @@ class OverlayWindowController(
         if (!panelVisible) return
         cancelKeyCapture(showNotice = false)
         val viewToDetach = panelView
+        viewToDetach?.findViewById<EditText>(R.id.et_noxora_search)?.clearFocus()
+        setPanelFocusable(false)
         panelParams = null
         panelVisible = false
-        canvasEditMode = false
-        setCanvasEditable(false)
+        setCanvasEditable(canvasEditMode)
         nativeBridge.updateOverlayRect(0f, 0f, 0f, 0f, false)
         mainHandler.post {
             if (!panelVisible) {
@@ -1151,18 +1212,20 @@ class OverlayWindowController(
         val dm = themedContext.resources.displayMetrics
         val pickerTag = panelView?.findViewById<LinearLayout>(R.id.container_node_type_picker)?.tag
         val customCoords = pickerTag as? Pair<*, *>
-        val tapX = (customCoords?.first as? Float)?.let { (it / dm.widthPixels.coerceAtLeast(1)).coerceIn(0.06f, 0.94f) }
-        val tapY = (customCoords?.second as? Float)?.let { (it / dm.heightPixels.coerceAtLeast(1)).coerceIn(0.06f, 0.94f) }
+        val tapX = pendingTapNorm?.first ?: (customCoords?.first as? Float)?.let { (it / dm.widthPixels.coerceAtLeast(1)).coerceIn(0.06f, 0.94f) }
+        val tapY = pendingTapNorm?.second ?: (customCoords?.second as? Float)?.let { (it / dm.heightPixels.coerceAtLeast(1)).coerceIn(0.06f, 0.94f) }
+        pendingTapNorm = null
 
+        val offsetStep = (profile.nodes.size % 6) * 0.045f
         val defaultX = tapX ?: when (type) {
             MappingNodeType.JOYSTICK -> 0.18f
             MappingNodeType.VIEW -> 0.68f
-            else -> 0.50f
+            else -> (0.42f + offsetStep).coerceIn(0.10f, 0.90f)
         }
         val defaultY = tapY ?: when (type) {
             MappingNodeType.JOYSTICK -> 0.72f
             MappingNodeType.VIEW -> 0.50f
-            else -> 0.55f
+            else -> (0.48f + (profile.nodes.size / 6) * 0.05f).coerceIn(0.10f, 0.90f)
         }
         val defaultTypingKey = if (type == MappingNodeType.TYPING_MODE) {
             if (validator.validateKeyAssignment(profile, "pending", 50) is ValidationResult.Valid) 50 else 0
@@ -1181,10 +1244,12 @@ class OverlayWindowController(
         )
         workingProfile = profile.copy(nodes = profile.nodes + newNode)
         selectedNodeId = newNode.id
+        persistWorkingProfile(syncNative = true)
         showWarning(null)
         refreshCanvasNodes()
         refreshNodesListInPanel()
         bindSelectedNodeEditor()
+        noxoraPanelController?.renderAll()
     }
 
     private fun updateNodePosition(nodeId: String, xNorm: Float, yNorm: Float) {
@@ -1256,9 +1321,17 @@ class OverlayWindowController(
 
     private fun updateKeyCaptureBanner() {
         val root = panelView ?: return
-        val banner = root.findViewById<LinearLayout>(R.id.container_key_capture_banner) ?: return
-        val tv = root.findViewById<TextView>(R.id.tv_key_capture_countdown) ?: return
-        val btnCancel = root.findViewById<Button>(R.id.btn_cancel_key_capture) ?: return
+        val banner = root.findViewById<LinearLayout>(R.id.container_key_capture_banner)
+        val tv = root.findViewById<TextView>(R.id.tv_key_capture_countdown)
+        val btnCancel = root.findViewById<Button>(R.id.btn_cancel_key_capture)
+        if (banner == null || tv == null || btnCancel == null) {
+            val remSec = if (activeCaptureTarget == null) -1 else (((captureDeadlineMs - System.currentTimeMillis()).coerceAtLeast(0L) + 999L) / 1000L).toInt()
+            if (panelVisible && remSec != lastRenderedCaptureSec) {
+                lastRenderedCaptureSec = remSec
+                noxoraPanelController?.renderAll()
+            }
+            return
+        }
         if (activeCaptureTarget == null) {
             banner.visibility = View.GONE
             return
@@ -1475,6 +1548,9 @@ class OverlayWindowController(
         refreshCanvasNodes()
         refreshNodesListInPanel()
         bindSelectedNodeEditor()
+        if (panelVisible) {
+            noxoraPanelController?.renderAll()
+        }
     }
 
     private fun mutateSelectedNode(transform: (MappingNodeData) -> MappingNodeData) {
@@ -1487,7 +1563,13 @@ class OverlayWindowController(
     }
 
     private fun showWarning(msg: String?) {
-        val tv = panelView?.findViewById<TextView>(R.id.tv_mapping_warning) ?: return
+        val tv = panelView?.findViewById<TextView>(R.id.tv_mapping_warning)
+        if (tv == null) {
+            if (!msg.isNullOrBlank()) {
+                android.widget.Toast.makeText(themedContext, msg, android.widget.Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
         if (msg.isNullOrBlank()) {
             tv.visibility = View.GONE
         } else {
