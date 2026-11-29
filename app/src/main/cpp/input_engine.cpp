@@ -21,10 +21,10 @@ constexpr uint8_t kMinClickSlot = 4;
 constexpr uint8_t kMaxClickSlot = 31;
 
 constexpr uint8_t sanitize_click_slot(uint8_t slot) noexcept {
-    if ((slot >= 4 && slot <= 10) || (slot >= 16 && slot <= 31)) {
+    if ((slot >= kMinClickSlot && slot <= 10) || (slot >= 16 && slot <= kMaxClickSlot)) {
         return slot;
     }
-    return 4;
+    return kMinClickSlot;
 }
 constexpr uint8_t kMinMacroSlot = 11;
 constexpr uint8_t kMaxMacroSlot = 14;
