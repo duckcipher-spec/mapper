@@ -127,6 +127,16 @@ class RelicForegroundService : Service() {
         RelicApplication.from(this).container.logRepository.trimForLowMemory()
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        RelicApplication.from(this).container.logRepository.log(
+            LogCategory.SETTING,
+            "INFO",
+            "ForegroundService",
+            "App di-minimize/task removed; foreground service tetap aktif"
+        )
+    }
+
     override fun onDestroy() {
         _isRunning.value = false
         delayedAttachJob?.cancel()

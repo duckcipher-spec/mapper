@@ -859,13 +859,17 @@ class OverlayWindowController(
     private fun dismissPanel() {
         if (!panelVisible) return
         cancelKeyCapture(showNotice = false)
-        setPanelFocusable(false)
-        detachView(panelView)
+        val viewToDetach = panelView
         panelParams = null
         panelVisible = false
         canvasEditMode = false
         setCanvasEditable(false)
         nativeBridge.updateOverlayRect(0f, 0f, 0f, 0f, false)
+        mainHandler.post {
+            if (!panelVisible) {
+                detachView(viewToDetach)
+            }
+        }
     }
 
     private fun wireTwoColumnPanel(root: View) {
