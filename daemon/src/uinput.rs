@@ -8,7 +8,7 @@ use std::fs::{File, OpenOptions};
 use std::os::fd::AsRawFd;
 
 pub struct MtProtocolBatcher {
-    active_slots: [bool; 16],
+    active_slots: [bool; 32],
     pending_events: [ffi::RawLinuxInputEvent; 64],
     pending_len: usize,
 }
@@ -22,7 +22,7 @@ impl Default for MtProtocolBatcher {
 impl MtProtocolBatcher {
     pub fn new() -> Self {
         Self {
-            active_slots: [false; 16],
+            active_slots: [false; 32],
             pending_events: [ffi::RawLinuxInputEvent::default(); 64],
             pending_len: 0,
         }
@@ -64,7 +64,7 @@ impl MtProtocolBatcher {
     where
         F: FnMut(&[ffi::RawLinuxInputEvent]) -> Result<(), DaemonError>,
     {
-        let slot = usize::from(cmd.slot).min(15);
+        let slot = usize::from(cmd.slot).min(31);
         match cmd.action {
             TOUCH_DOWN => {
                 let had_any = self.active_slots.iter().any(|&v| v);
@@ -133,7 +133,7 @@ impl MtProtocolBatcher {
     {
         self.pending_len = 0;
         let snapshot = self.active_slots;
-        self.active_slots = [false; 16];
+        self.active_slots = [false; 32];
         let mut any = false;
         for (slot, &was_active) in snapshot.iter().enumerate() {
             if was_active {
@@ -191,7 +191,7 @@ impl UinputTouchDevice {
             ffi::ioctl_ptr(fd, ffi::UI_ABS_SETUP, &abs)
         };
 
-        setup_abs(ffi::ABS_MT_SLOT, 0, 15)?;
+        setup_abs(ffi::ABS_MT_SLOT, 0, 31)?;
         setup_abs(ffi::ABS_MT_TRACKING_ID, 0, 65535)?;
         setup_abs(ffi::ABS_MT_POSITION_X, 0, width.max(320))?;
         setup_abs(ffi::ABS_MT_POSITION_Y, 0, height.max(240))?;

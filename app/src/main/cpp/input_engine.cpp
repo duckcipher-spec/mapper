@@ -11,11 +11,21 @@ constexpr uint16_t kEvKey = 0x01;
 constexpr uint16_t kEvRel = 0x02;
 constexpr uint16_t kRelX = 0x00;
 constexpr uint16_t kRelY = 0x01;
+constexpr uint16_t kRelWheel = 0x08;
+constexpr int32_t kMouseWheelUpKey = 0x120;
+constexpr int32_t kMouseWheelDownKey = 0x121;
 constexpr uint16_t kBtnLeft = 0x110;
 constexpr uint8_t kUiTouchSlot = 0;
 constexpr uint8_t kJoystickSlot = 3;
 constexpr uint8_t kMinClickSlot = 4;
-constexpr uint8_t kMaxClickSlot = 10;
+constexpr uint8_t kMaxClickSlot = 31;
+
+constexpr uint8_t sanitize_click_slot(uint8_t slot) noexcept {
+    if ((slot >= 4 && slot <= 10) || (slot >= 16 && slot <= 31)) {
+        return slot;
+    }
+    return 4;
+}
 constexpr uint8_t kMinMacroSlot = 11;
 constexpr uint8_t kMaxMacroSlot = 14;
 constexpr uint8_t kTestInjectSlot = 15;
@@ -167,7 +177,7 @@ bool InputEngine::add_node(const MappedNode& node) noexcept {
     } else if (copy.kind == NodeKind::kTypingMode) {
         typing_toggle_key_ = copy.key_code;
     } else if (copy.kind == NodeKind::kClick) {
-        copy.slot = std::clamp<uint8_t>(copy.slot, kMinClickSlot, kMaxClickSlot);
+        copy.slot = sanitize_click_slot(copy.slot);
     } else if (copy.kind == NodeKind::kMacro) {
         copy.slot = std::clamp<uint8_t>(copy.slot, kMinMacroSlot, kMaxMacroSlot);
         const int32_t px = static_cast<int32_t>(std::lround(copy.x_norm * static_cast<float>(screen_w_)));
@@ -226,7 +236,7 @@ void InputEngine::sync_mapping_table(const MappedNode* table, std::size_t count,
         } else if (copy.kind == NodeKind::kTypingMode) {
             next_typing_key = copy.key_code;
         } else if (copy.kind == NodeKind::kClick) {
-            copy.slot = std::clamp<uint8_t>(copy.slot, kMinClickSlot, kMaxClickSlot);
+            copy.slot = sanitize_click_slot(copy.slot);
             for (std::size_t old_i = 0; old_i < node_count_; ++old_i) {
                 const auto& old_node = nodes_[old_i];
                 if (old_node.kind == NodeKind::kClick && old_node.slot == copy.slot && old_node.key_code == copy.key_code) {
@@ -517,6 +527,39 @@ void InputEngine::handle_ui_button(int32_t code, int32_t value, uint64_t now_ns)
     }
 }
 
+void InputEngine::set_advanced_modifiers(
+    int32_t ads_key,
+    float ads_mult,
+    float y_boost,
+    int32_t walk_key,
+    float walk_ratio
+) noexcept {
+    ads_key_code_ = ads_key;
+    ads_mult_ = std::clamp(ads_mult, 0.1f, 2.0f);
+    y_drag_boost_ = std::clamp(y_boost, 0.5f, 3.0f);
+    silent_walk_key_ = walk_key;
+    silent_walk_ratio_ = std::clamp(walk_ratio, 0.2f, 0.9f);
+}
+
+void InputEngine::inject_touch_action(
+    uint8_t slot,
+    uint8_t action,
+    int32_t tracking_id,
+    int32_t x_abs,
+    int32_t y_abs
+) noexcept {
+    const uint64_t now_ns = now_monotonic_ns();
+    RelicTouchCommand cmd{};
+    cmd.timestamp_ns = now_ns;
+    cmd.slot = slot;
+    cmd.action = action;
+    cmd.tracking_id = tracking_id;
+    cmd.x_abs = std::clamp(x_abs, 0, std::max(0, screen_w_ - 1));
+    cmd.y_abs = std::clamp(y_abs, 0, std::max(0, screen_h_ - 1));
+    emit_command(cmd);
+    emit_sync(now_ns);
+}
+
 void InputEngine::update_joystick(uint64_t now_ns) noexcept {
     if (joystick_index_ < 0 || static_cast<std::size_t>(joystick_index_) >= node_count_) {
         return;
@@ -531,7 +574,8 @@ void InputEngine::update_joystick(uint64_t now_ns) noexcept {
 
     const float center_x = joy.x_norm * static_cast<float>(screen_w_);
     const float center_y = joy.y_norm * static_cast<float>(screen_h_);
-    const float radius_px = joy.radius_norm * static_cast<float>(std::min(screen_w_, screen_h_));
+    const float base_radius_px = joy.radius_norm * static_cast<float>(std::min(screen_w_, screen_h_));
+    const float radius_px = silent_walk_active_ ? (base_radius_px * silent_walk_ratio_) : base_radius_px;
 
     const float mag = std::hypot(dir_x, dir_y);
     if (mag < 0.01f) {
@@ -643,13 +687,44 @@ void InputEngine::process_raw_event(const RelicRawInputEvent& ev) noexcept {
     }
 
     if (ev.ev_type == kEvRel) {
+        if (ev.code == kRelWheel && ev.value != 0 && mode_ == RELIC_MODE_GAME && !is_cursor_over_menu()) {
+            const int32_t wheel_key = (ev.value > 0) ? kMouseWheelUpKey : kMouseWheelDownKey;
+            for (std::size_t i = 0; i < node_count_; ++i) {
+                const auto& node = nodes_[i];
+                if (node.kind == NodeKind::kClick && node.key_code == wheel_key) {
+                    const int32_t px = static_cast<int32_t>(std::lround(node.x_norm * static_cast<float>(screen_w_)));
+                    const int32_t py = static_cast<int32_t>(std::lround(node.y_norm * static_cast<float>(screen_h_)));
+                    RelicTouchCommand down{};
+                    down.timestamp_ns = now_ns;
+                    down.slot = node.slot;
+                    down.action = RELIC_TOUCH_DOWN;
+                    down.tracking_id = 700 + static_cast<int32_t>(i);
+                    down.x_abs = px;
+                    down.y_abs = py;
+                    emit_command(down);
+                    emit_sync(now_ns);
+                    RelicTouchCommand up{};
+                    up.timestamp_ns = now_ns + 12000000ULL;
+                    up.slot = node.slot;
+                    up.action = RELIC_TOUCH_UP;
+                    up.tracking_id = -1;
+                    up.x_abs = px;
+                    up.y_abs = py;
+                    emit_command(up);
+                    emit_sync(up.timestamp_ns);
+                }
+            }
+            processed_events_.fetch_add(1, std::memory_order_relaxed);
+            return;
+        }
         const float px_per_count = compute_pixels_per_count(display_dpi_, mouse_cpi_, cursor_speed_);
         const float raw_dx = (ev.code == kRelX) ? static_cast<float>(ev.value) : 0.0f;
         const float raw_dy = (ev.code == kRelY) ? static_cast<float>(ev.value) : 0.0f;
 
         if (mode_ == RELIC_MODE_GAME && !is_cursor_over_menu()) {
+            const float ads_scale = ads_active_ ? ads_mult_ : 1.0f;
             TouchEmitBatch batch{};
-            view_engine_.process_delta(raw_dx, raw_dy, now_ns, batch);
+            view_engine_.process_delta(raw_dx * ads_scale, raw_dy * ads_scale * y_drag_boost_, now_ns, batch);
             for (uint32_t i = 0; i < batch.count; ++i) {
                 emit_command(batch.commands[i]);
             }
@@ -678,6 +753,13 @@ void InputEngine::process_raw_event(const RelicRawInputEvent& ev) noexcept {
         } else {
             const int32_t code = static_cast<int32_t>(ev.code);
             const bool is_down = (ev.value != 0);
+            if (ads_key_code_ != 0 && code == ads_key_code_) {
+                ads_active_ = is_down;
+            }
+            if (silent_walk_key_ != 0 && code == silent_walk_key_) {
+                silent_walk_active_ = is_down;
+                update_joystick(now_ns);
+            }
             if (joystick_index_ >= 0) {
                 const auto& joy = nodes_[static_cast<std::size_t>(joystick_index_)];
                 bool joy_changed = false;
@@ -694,7 +776,7 @@ void InputEngine::process_raw_event(const RelicRawInputEvent& ev) noexcept {
                 if (node.kind == NodeKind::kClick && node.key_code == code) {
                     const int32_t px = static_cast<int32_t>(std::lround(node.x_norm * static_cast<float>(screen_w_)));
                     const int32_t py = static_cast<int32_t>(std::lround(node.y_norm * static_cast<float>(screen_h_)));
-                    if (is_down && !node.pressed) {
+                    if (ev.value == 1 && !node.pressed) {
                         node.pressed = true;
                         ++node.tracking_id;
                         RelicTouchCommand down{};
@@ -706,7 +788,7 @@ void InputEngine::process_raw_event(const RelicRawInputEvent& ev) noexcept {
                         down.y_abs = py;
                         emit_command(down);
                         emit_sync(now_ns);
-                    } else if (!is_down && node.pressed) {
+                    } else if (ev.value == 0 && node.pressed) {
                         node.pressed = false;
                         RelicTouchCommand up{};
                         up.timestamp_ns = now_ns;

@@ -167,8 +167,16 @@ class NativeEngineBridge(private val logRepository: LogRepository) {
         val anchorY = viewNode?.yNorm ?: 0.50f
         fallbackView.configure(vc, anchorX, anchorY)
 
+        val joyNode = profile.nodes.firstOrNull { it.type == MappingNodeType.JOYSTICK }
         if (nativeAvailable) {
             nativeSetCursorSpeed(cursorSpeed)
+            setAdvancedModifiers(
+                vc.adsKeyCode,
+                vc.adsSensitivityMultiplier,
+                vc.yDragBoost,
+                joyNode?.silentWalkKeyCode ?: 29,
+                joyNode?.silentWalkRadiusRatio ?: 0.48f
+            )
             nativeConfigureView(
                 vc.sensitivityX,
                 vc.sensitivityY,
@@ -219,6 +227,7 @@ class NativeEngineBridge(private val logRepository: LogRepository) {
                 MappingNodeType.JOYSTICK -> 3
                 MappingNodeType.TYPING_MODE -> 4
                 MappingNodeType.VIEW -> 5
+                MappingNodeType.SWIPE, MappingNodeType.RADIAL_MENU -> 1
             }
             keyCodes[i] = node.keyCode
             keyUps[i] = node.keyUp
@@ -289,6 +298,20 @@ class NativeEngineBridge(private val logRepository: LogRepository) {
             )
         }
     }
+
+    fun setAdvancedModifiers(adsKey: Int, adsMult: Float, yBoost: Float, walkKey: Int, walkRatio: Float) {
+        if (nativeAvailable) {
+            runCatching { nativeSetAdvancedModifiers(adsKey, adsMult, yBoost, walkKey, walkRatio) }
+        }
+    }
+
+    fun injectTouchAction(slot: Int, action: Int, trackingId: Int, xAbs: Int, yAbs: Int) {
+        if (nativeAvailable) {
+            runCatching { nativeInjectTouchAction(slot, action, trackingId, xAbs, yAbs) }
+        }
+    }
+
+    fun isDaemonRingsAttached(): Boolean = sharedRingsAttached
 
     fun readCursorInto(out: FloatArray): Boolean {
         if (out.size < 4) return false
@@ -453,4 +476,6 @@ class NativeEngineBridge(private val logRepository: LogRepository) {
     private external fun nativeToggleEditG(timestampNs: Long)
     private external fun nativeSnapshotTelemetry(): FloatArray
     private external fun nativeProtocolVersion(): Int
+    private external fun nativeSetAdvancedModifiers(adsKey: Int, adsMult: Float, yBoost: Float, walkKey: Int, walkRatio: Float)
+    private external fun nativeInjectTouchAction(slot: Int, action: Int, trackingId: Int, xAbs: Int, yAbs: Int)
 }

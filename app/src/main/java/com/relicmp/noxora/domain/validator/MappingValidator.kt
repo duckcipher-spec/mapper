@@ -26,6 +26,8 @@ object KeyCodeFormatter {
     const val MOUSE_MIDDLE = 0x112
     const val MOUSE_BACK = 0x113
     const val MOUSE_FORWARD = 0x114
+    const val MOUSE_WHEEL_UP = 0x120
+    const val MOUSE_WHEEL_DOWN = 0x121
 
     private val linuxKeyNames = mapOf(
         0 to "NONE",
@@ -50,7 +52,9 @@ object KeyCodeFormatter {
         MOUSE_RIGHT to "RMB",
         MOUSE_MIDDLE to "MMB",
         MOUSE_BACK to "M4-BACK",
-        MOUSE_FORWARD to "M5-FWD"
+        MOUSE_FORWARD to "M5-FWD",
+        MOUSE_WHEEL_UP to "WHEEL-UP",
+        MOUSE_WHEEL_DOWN to "WHEEL-DN"
     )
 
     fun labelFor(keyCode: Int): String = linuxKeyNames[keyCode] ?: "KEY-$keyCode"
@@ -243,9 +247,10 @@ class MappingValidator {
             MappingNodeType.VIEW -> 1
             MappingNodeType.JOYSTICK -> 3
             MappingNodeType.TYPING_MODE -> 0
-            MappingNodeType.CLICK -> {
+            MappingNodeType.CLICK, MappingNodeType.SWIPE, MappingNodeType.RADIAL_MENU -> {
                 val used = existing.map { it.slotId }.toSet()
-                (4..10).firstOrNull { it !in used } ?: 4
+                val pool = (4..10).toList() + (16..31).toList()
+                pool.firstOrNull { it !in used } ?: 4
             }
             MappingNodeType.MACRO -> {
                 val used = existing.map { it.slotId }.toSet()
@@ -256,7 +261,8 @@ class MappingValidator {
 
     private fun extractKeys(node: MappingNodeData): List<Int> = when (node.type) {
         MappingNodeType.JOYSTICK -> listOf(node.keyUp, node.keyDown, node.keyLeft, node.keyRight)
-        MappingNodeType.CLICK, MappingNodeType.MACRO, MappingNodeType.TYPING_MODE, MappingNodeType.VIEW ->
+        MappingNodeType.CLICK, MappingNodeType.MACRO, MappingNodeType.TYPING_MODE, MappingNodeType.VIEW,
+        MappingNodeType.SWIPE, MappingNodeType.RADIAL_MENU ->
             listOf(node.keyCode)
     }
 }

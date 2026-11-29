@@ -68,6 +68,27 @@ sealed interface MappingNode {
         val antiStutterEnabled: Boolean = true,
         val joystickExclusionX: Float = 0.36f
     ) : MappingNode
+
+    data class Swipe(
+        override val id: String,
+        override val xNorm: Float,
+        override val yNorm: Float,
+        override val sizeDp: Float,
+        val keyCode: Int,
+        val endXNorm: Float,
+        val endYNorm: Float,
+        val durationMs: Int,
+        val slotId: Int
+    ) : MappingNode
+
+    data class RadialMenu(
+        override val id: String,
+        override val xNorm: Float,
+        override val yNorm: Float,
+        override val sizeDp: Float,
+        val keyCode: Int,
+        val slotId: Int
+    ) : MappingNode
 }
 
 data class Profile(
@@ -139,6 +160,25 @@ fun GameProfileData.toDomainProfile(installed: Boolean = true): Profile {
                 editGHiddenOffset = viewConfig.editGHiddenOffset,
                 antiStutterEnabled = viewConfig.antiStutterEnabled,
                 joystickExclusionX = viewConfig.joystickExclusionX
+            )
+            MappingNodeType.SWIPE -> MappingNode.Swipe(
+                id = n.id,
+                xNorm = n.xNorm,
+                yNorm = n.yNorm,
+                sizeDp = n.sizeDp,
+                keyCode = n.keyCode,
+                endXNorm = n.endXNorm,
+                endYNorm = n.endYNorm,
+                durationMs = n.swipeDurationMs,
+                slotId = n.slotId
+            )
+            MappingNodeType.RADIAL_MENU -> MappingNode.RadialMenu(
+                id = n.id,
+                xNorm = n.xNorm,
+                yNorm = n.yNorm,
+                sizeDp = n.sizeDp,
+                keyCode = n.keyCode,
+                slotId = n.slotId
             )
         }
     }
@@ -222,6 +262,27 @@ fun Profile.toWireData(): GameProfileData {
                 sizeDp = n.sizeDp,
                 keyCode = n.editGKeyCode,
                 slotId = 1
+            )
+            is MappingNode.Swipe -> MappingNodeData(
+                id = n.id,
+                type = MappingNodeType.SWIPE,
+                xNorm = n.xNorm,
+                yNorm = n.yNorm,
+                sizeDp = n.sizeDp,
+                keyCode = n.keyCode,
+                endXNorm = n.endXNorm,
+                endYNorm = n.endYNorm,
+                swipeDurationMs = n.durationMs,
+                slotId = n.slotId
+            )
+            is MappingNode.RadialMenu -> MappingNodeData(
+                id = n.id,
+                type = MappingNodeType.RADIAL_MENU,
+                xNorm = n.xNorm,
+                yNorm = n.yNorm,
+                sizeDp = n.sizeDp,
+                keyCode = n.keyCode,
+                slotId = n.slotId
             )
         }
     }

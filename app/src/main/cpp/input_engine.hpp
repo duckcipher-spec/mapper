@@ -99,6 +99,8 @@ public:
     void read_cursor_state(float& x, float& y, bool& visible, RelicDaemonMode& mode) const noexcept;
     EngineStats snapshot_stats() const noexcept;
     const ViewEngine& view_engine() const noexcept { return view_engine_; }
+    void set_advanced_modifiers(int32_t ads_key, float ads_mult, float y_boost, int32_t walk_key, float walk_ratio) noexcept;
+    void inject_touch_action(uint8_t slot, uint8_t action, int32_t tracking_id, int32_t x_abs, int32_t y_abs) noexcept;
 
 private:
     void engine_worker_loop() noexcept;
@@ -128,6 +130,13 @@ private:
     RelicDaemonMode mode_before_typing_ = RELIC_MODE_GAME;
     int32_t edit_g_key_ = 0;
     int32_t typing_toggle_key_ = 0;
+    int32_t ads_key_code_ = 0x111;
+    float ads_mult_ = 0.65f;
+    float y_drag_boost_ = 1.0f;
+    bool ads_active_ = false;
+    int32_t silent_walk_key_ = 29;
+    float silent_walk_ratio_ = 0.48f;
+    bool silent_walk_active_ = false;
 
     OverlayRect overlay_rect_{};
     OverlayRect handle_rect_{};

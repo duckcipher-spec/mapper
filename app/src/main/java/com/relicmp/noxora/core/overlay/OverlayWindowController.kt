@@ -86,6 +86,10 @@ class OverlayWindowController(
     private var cursorContainer: FrameLayout? = null
     private var cursorParams: WindowManager.LayoutParams? = null
     private var cursorView: CursorOverlayView? = null
+    private var crosshairView: com.relicmp.noxora.ui.components.CrosshairOverlayView? = null
+    private var crosshairParams: WindowManager.LayoutParams? = null
+    private var hudView: com.relicmp.noxora.ui.components.HudWidgetsOverlayView? = null
+    private var hudParams: WindowManager.LayoutParams? = null
     private var canvasView: FrameLayout? = null
     private var canvasParams: WindowManager.LayoutParams? = null
     private var panelView: View? = null
@@ -138,6 +142,7 @@ class OverlayWindowController(
             displayName = "Free Fire"
         )
         attachMappingCanvas(editable = false)
+        attachCrosshairAndHudWindows()
         attachTopHandle()
         attachCursorWindow()
         attached = true
@@ -166,6 +171,12 @@ class OverlayWindowController(
         detachView(canvasView)
         canvasView = null
         canvasParams = null
+        detachView(crosshairView)
+        crosshairView = null
+        crosshairParams = null
+        detachView(hudView)
+        hudView = null
+        hudParams = null
         cursorView?.stopChoreographer()
         cursorView?.cursorStateProvider = null
         detachView(cursorContainer)
@@ -233,6 +244,15 @@ class OverlayWindowController(
         cursorView?.applyModel(config.cursorModelId, config.cursorColorArgb, config.cursorOpacity)
         cursorView?.setBatterySaver(config.batterySaverEnabled)
         filterView?.setBatterySaver(config.batterySaverEnabled)
+        crosshairView?.applyConfig(config.crosshair, viewModeActive = !panelVisible && !nativeBridge.telemetry.value.cursorVisible)
+        hudView?.apply {
+            showKeystrokes = config.keystrokeHudEnabled
+            showTelemetry = config.telemetryHudEnabled
+            showTimer = config.matchTimerEnabled
+            accentColor = config.themeAccentArgb
+            visibility = if (showKeystrokes || showTelemetry || showTimer || radialVisible) View.VISIBLE else View.GONE
+            invalidate()
+        }
         refreshCanvasNodes()
     }
 
@@ -254,6 +274,19 @@ class OverlayWindowController(
 
     fun updateCursorFrame(x: Float, y: Float, visible: Boolean) {
         cursorView?.updateCursorPosition(x, y, visible)
+        val cfg = profileRepository.overlayConfig.value
+        crosshairView?.applyConfig(cfg.crosshair, viewModeActive = !panelVisible && !visible)
+        hudView?.let { hud ->
+            if (cfg.telemetryHudEnabled) {
+                val tel = nativeBridge.telemetry.value
+                val ms = tel.inputLatencyUs / 1000.0f
+                hud.telemetryText = "${tel.eventsPerSec} Hz | ${String.format("%.1f", ms)} ms"
+                hud.invalidate()
+            }
+            if (hud.radialVisible) {
+                hud.updateRadialSelection(x, y)
+            }
+        }
     }
 
     private fun currentVisualFilterConfig(): VisualFilterConfigData {
@@ -334,11 +367,43 @@ class OverlayWindowController(
         }
     }
 
+    private fun attachCrosshairAndHudWindows() {
+        val ch = com.relicmp.noxora.ui.components.CrosshairOverlayView(themedContext)
+        val chParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            cursorWindowFlags(),
+            PixelFormat.TRANSLUCENT
+        )
+        runCatching {
+            windowManager.addView(ch, chParams)
+            crosshairView = ch
+            crosshairParams = chParams
+        }
+
+        val hud = com.relicmp.noxora.ui.components.HudWidgetsOverlayView(themedContext)
+        val hudParamsLocal = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            cursorWindowFlags(),
+            PixelFormat.TRANSLUCENT
+        )
+        runCatching {
+            windowManager.addView(hud, hudParamsLocal)
+            hudView = hud
+            hudParams = hudParamsLocal
+        }
+    }
+
     private fun attachCursorWindow() {
         val container = FrameLayout(themedContext)
         val cursor = CursorOverlayView(themedContext).apply {
             onFrameMeasuredUs = { frameUs -> nativeBridge.updateFrameTimeUs(frameUs) }
-            cursorStateProvider = { outBuf -> nativeBridge.readCursorInto(outBuf) }
+            cursorStateProvider = { outBuf ->
+                if (nativeBridge.isDaemonRingsAttached()) nativeBridge.readCursorInto(outBuf) else false
+            }
         }
         container.addView(cursor, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -462,6 +527,16 @@ class OverlayWindowController(
         )
 
         val gestureDetector = GestureDetector(themedContext, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent): Boolean = panelVisible
+
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                if (panelVisible) {
+                    showInlineTypePicker(e.x, e.y)
+                    return true
+                }
+                return false
+            }
+
             override fun onDoubleTap(e: MotionEvent): Boolean {
                 if (panelVisible) {
                     showInlineTypePicker(e.x, e.y)
@@ -474,10 +549,23 @@ class OverlayWindowController(
         canvas.setOnTouchListener { _, ev ->
             if (panelVisible) {
                 gestureDetector.onTouchEvent(ev)
-                false
+                true
             } else {
                 false
             }
+        }
+        canvas.setOnGenericMotionListener { _, ev ->
+            if (!nativeBridge.isDaemonRingsAttached() &&
+                (ev.actionMasked == MotionEvent.ACTION_HOVER_MOVE || ev.actionMasked == MotionEvent.ACTION_HOVER_ENTER)
+            ) {
+                cursorView?.updateCursorPosition(ev.rawX, ev.rawY, true)
+                true
+            } else {
+                false
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            canvas.pointerIcon = android.view.PointerIcon.getSystemIcon(themedContext, android.view.PointerIcon.TYPE_NULL)
         }
 
         runCatching {
@@ -571,6 +659,11 @@ class OverlayWindowController(
                             updateNodePosition(node.id, (nx + sizePx * 0.5f) / screenW, (ny + sizePx * 0.5f) / screenH)
                             true
                         }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            selectedNodeId = node.id
+                            bindSelectedNodeEditor()
+                            true
+                        }
                         else -> false
                     }
                 }
@@ -619,6 +712,11 @@ class OverlayWindowController(
             }
         }
         panel.setOnGenericMotionListener { _, event ->
+            if (!nativeBridge.isDaemonRingsAttached() &&
+                (event.actionMasked == MotionEvent.ACTION_HOVER_MOVE || event.actionMasked == MotionEvent.ACTION_HOVER_ENTER)
+            ) {
+                cursorView?.updateCursorPosition(event.rawX, event.rawY, true)
+            }
             if (activeCaptureTarget != null) {
                 val btn = event.actionButton
                 val mapped = when (btn) {
@@ -1302,6 +1400,8 @@ class OverlayWindowController(
         MappingNodeType.VIEW -> R.drawable.ic_node_view
         MappingNodeType.JOYSTICK -> R.drawable.ic_node_joystick
         MappingNodeType.TYPING_MODE -> R.drawable.ic_node_typing
+        MappingNodeType.SWIPE -> R.drawable.ic_node_view
+        MappingNodeType.RADIAL_MENU -> R.drawable.ic_node_macro
     }
 
     private fun detachView(view: View?) {

@@ -435,4 +435,40 @@ Java_com_relicmp_noxora_core_nativeengine_NativeEngineBridge_nativeProtocolVersi
     return static_cast<jint>(RELIC_PROTO_VERSION);
 }
 
+JNIEXPORT void JNICALL
+Java_com_relicmp_noxora_core_nativeengine_NativeEngineBridge_nativeSetAdvancedModifiers(
+    JNIEnv*,
+    jobject,
+    jint adsKey,
+    jfloat adsMult,
+    jfloat yBoost,
+    jint walkKey,
+    jfloat walkRatio
+) {
+    if (g_engine) {
+        g_engine->set_advanced_modifiers(adsKey, adsMult, yBoost, walkKey, walkRatio);
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_relicmp_noxora_core_nativeengine_NativeEngineBridge_nativeInjectTouchAction(
+    JNIEnv*,
+    jobject,
+    jint slot,
+    jint action,
+    jint trackingId,
+    jint xAbs,
+    jint yAbs
+) {
+    if (g_engine) {
+        g_engine->inject_touch_action(
+            static_cast<uint8_t>(std::clamp(slot, 0, 31)),
+            static_cast<uint8_t>(action),
+            trackingId,
+            xAbs,
+            yAbs
+        );
+    }
+}
+
 }

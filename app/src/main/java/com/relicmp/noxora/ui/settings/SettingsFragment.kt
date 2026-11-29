@@ -109,6 +109,24 @@ class SettingsFragment : Fragment() {
         setupProfilesAndViewSection()
         setupLogsSection()
         setupBatterySection()
+        val container = com.relicmp.noxora.RelicApplication.from(requireContext()).container
+        AdvancedFeaturesSettingsBinder.attachToProfilesSection(
+            context = requireContext(),
+            containerView = binding.sectionProfiles,
+            profileRepository = container.profileRepository,
+            serializer = container.profileSerializer,
+            scope = viewLifecycleOwner.lifecycleScope,
+            onProfileChanged = {
+                container.profileRepository.activeProfile.value?.let {
+                    container.nativeEngineBridge.applyProfile(it, container.profileRepository.overlayConfig.value.cursorSpeed)
+                }
+            }
+        )
+        AdvancedFeaturesSettingsBinder.attachToBatterySection(
+            context = requireContext(),
+            containerView = binding.sectionBattery,
+            profileRepository = container.profileRepository
+        )
         observeReactiveState()
         selectSection(0)
     }

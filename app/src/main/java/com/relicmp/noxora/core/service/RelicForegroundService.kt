@@ -210,6 +210,15 @@ class RelicForegroundService : Service() {
 
     private fun startGameSession(pkg: String) {
         val container = RelicApplication.from(this).container
+        val matchedProfile = container.profileRepository.profiles.value
+            .firstOrNull { it.packageName == pkg && it.autoSwitchOnGameForeground }
+        if (matchedProfile != null && container.profileRepository.activeProfile.value?.id != matchedProfile.id) {
+            container.profileRepository.selectProfile(matchedProfile.id)
+            container.nativeEngineBridge.applyProfile(
+                matchedProfile,
+                container.profileRepository.overlayConfig.value.cursorSpeed
+            )
+        }
         container.wirelessAdbManager.setSessionGrab(true, RelicBinaryProtocol.MODE_UI)
         container.nativeEngineBridge.setMode(RelicBinaryProtocol.MODE_UI)
         scheduleDelayedAttach(GAME_ATTACH_DELAY_MS)

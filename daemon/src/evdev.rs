@@ -90,7 +90,7 @@ pub fn classify_capabilities(
         && test_bit(rel_bits, ffi::REL_X)
         && test_bit(rel_bits, ffi::REL_Y);
     let has_mouse_btn = test_bit(ev_bits, ffi::EV_KEY) && test_bit(key_bits, ffi::BTN_LEFT);
-    let is_mouse = has_rel && has_mouse_btn;
+    let is_mouse = has_rel || has_mouse_btn;
 
     let is_keyboard = test_bit(ev_bits, ffi::EV_KEY)
         && test_bit(key_bits, ffi::KEY_A)
