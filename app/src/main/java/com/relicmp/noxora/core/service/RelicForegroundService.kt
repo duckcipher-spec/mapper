@@ -213,7 +213,7 @@ class RelicForegroundService : Service() {
         val matchedProfile = container.profileRepository.profiles.value
             .firstOrNull { it.packageName == pkg && it.autoSwitchOnGameForeground }
         if (matchedProfile != null && container.profileRepository.activeProfile.value?.id != matchedProfile.id) {
-            container.profileRepository.selectProfile(matchedProfile.id)
+            container.profileRepository.selectActiveProfile(matchedProfile.id)
             container.nativeEngineBridge.applyProfile(
                 matchedProfile,
                 container.profileRepository.overlayConfig.value.cursorSpeed

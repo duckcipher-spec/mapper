@@ -21,6 +21,7 @@ import com.relicmp.noxora.core.daemon.AltDaemonLauncher
 import com.relicmp.noxora.core.update.GitHubReleaseUpdater
 import com.relicmp.noxora.data.model.OverlayCursorConfig
 import com.relicmp.noxora.data.repository.ProfileRepository
+import com.relicmp.noxora.data.serializer.ProfileImportResult
 import com.relicmp.noxora.data.serializer.ProfileSerializer
 import com.relicmp.noxora.domain.presets.PresetTemplateId
 import com.relicmp.noxora.domain.presets.QuickStartPresetCatalog
@@ -76,7 +77,7 @@ object AdvancedFeaturesSettingsBinder {
                     val tpl = PresetTemplateId.entries[idx]
                     val preset = QuickStartPresetCatalog.buildPreset(tpl)
                     profileRepository.saveProfile(preset)
-                    profileRepository.selectProfile(preset.id)
+                    profileRepository.selectActiveProfile(preset.id)
                     onProfileChanged()
                     Toast.makeText(context, "Preset ${tpl.title} diterapkan", Toast.LENGTH_SHORT).show()
                 }
@@ -85,7 +86,7 @@ object AdvancedFeaturesSettingsBinder {
 
         addActionBtn("Share / Import Kode Profil (.relic)") {
             val active = profileRepository.activeProfile.value
-            val shareCode = active?.let { ProfileQrCodec.encodeShareString(serializer.exportProfile(it)) }.orEmpty()
+            val shareCode = active?.let { ProfileQrCodec.encodeShareString(serializer.exportToJson(it)) }.orEmpty()
             val input = EditText(context).apply {
                 setText(shareCode)
                 hint = "Tempel kode relic://profile/..."
@@ -101,12 +102,12 @@ object AdvancedFeaturesSettingsBinder {
                 }
                 .setNeutralButton("Import Kode") { _, _ ->
                     val decoded = ProfileQrCodec.decodeShareString(input.text.toString())
-                    val imported = decoded?.let { serializer.importProfile(it).getOrNull() }
+                    val imported = decoded?.let { (serializer.importFromJson(it) as? ProfileImportResult.Success)?.profile }
                         ?: QuickStartPresetCatalog.convertExternalJson(input.text.toString())
                     if (imported != null) {
                         val copy = imported.copy(id = "imp-${System.currentTimeMillis()}")
                         profileRepository.saveProfile(copy)
-                        profileRepository.selectProfile(copy.id)
+                        profileRepository.selectActiveProfile(copy.id)
                         onProfileChanged()
                         Toast.makeText(context, "Profil diimpor: ${copy.displayName}", Toast.LENGTH_SHORT).show()
                     } else {
@@ -402,3 +403,4 @@ object AdvancedFeaturesSettingsBinder {
             .show()
     }
 }
+

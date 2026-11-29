@@ -116,9 +116,10 @@ object QuickStartPresetCatalog {
         val outDir = File(baseDir, "RelicMousePro/backups").apply { mkdirs() }
         val file = File(outDir, "relic_profiles_backup.relic")
         val json = profiles.joinToString(prefix = "[", postfix = "]", separator = ",") {
-            serializer.exportProfile(it)
+            serializer.exportToJson(it)
         }
         file.writeText(json)
         file
     }.getOrNull()
 }
+

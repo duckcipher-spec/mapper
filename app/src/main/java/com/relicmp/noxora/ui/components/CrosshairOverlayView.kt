@@ -59,3 +59,4 @@ class CrosshairOverlayView @JvmOverloads constructor(
         }
     }
 }
+

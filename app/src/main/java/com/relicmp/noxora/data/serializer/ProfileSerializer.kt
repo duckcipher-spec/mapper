@@ -111,7 +111,8 @@ class ProfileSerializer {
                     MappingNodeType.VIEW -> 1
                     MappingNodeType.JOYSTICK -> 3
                     MappingNodeType.TYPING_MODE -> 0
-                    MappingNodeType.CLICK, MappingNodeType.MACRO -> node.slotId.coerceIn(0, 15)
+                    MappingNodeType.CLICK, MappingNodeType.MACRO,
+                    MappingNodeType.SWIPE, MappingNodeType.RADIAL_MENU -> node.slotId.coerceIn(0, 31)
                 }
                 node.copy(
                     xNorm = node.xNorm.coerceIn(0.02f, 0.98f),

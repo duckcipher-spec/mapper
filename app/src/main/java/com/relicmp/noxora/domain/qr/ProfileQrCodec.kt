@@ -23,3 +23,4 @@ object ProfileQrCodec {
         GZIPInputStream(ByteArrayInputStream(payload)).use { it.readBytes().toString(Charsets.UTF_8) }
     }.getOrNull()
 }
+
