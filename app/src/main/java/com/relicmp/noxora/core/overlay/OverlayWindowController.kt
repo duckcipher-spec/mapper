@@ -635,23 +635,12 @@ class OverlayWindowController(
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
         }
         params.alpha = if (editable) 1.0f else 0.78f
-        runCatching {
-            windowManager.removeViewImmediate(canvas)
-            windowManager.addView(canvas, params)
+        runCatching { windowManager.updateViewLayout(canvas, params) }
+        if (!editable) {
+            canvas.visibility = if (profileRepository.overlayConfig.value.hideMappingVisuals) View.GONE else View.VISIBLE
+        } else {
+            canvas.visibility = View.VISIBLE
         }
-        if (handleView != null && handleParams != null) {
-            runCatching {
-                windowManager.removeViewImmediate(handleView)
-                windowManager.addView(handleView, handleParams)
-            }
-        }
-        if (panelVisible && panelView != null && panelParams != null) {
-            runCatching {
-                windowManager.removeViewImmediate(panelView)
-                windowManager.addView(panelView, panelParams)
-            }
-        }
-        bringCursorToFront()
         refreshCanvasNodes()
     }
 
