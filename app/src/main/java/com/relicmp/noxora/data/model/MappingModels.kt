@@ -114,7 +114,10 @@ data class OverlayCursorConfig(
     val floatingX: Int = -1,
     val floatingY: Int = -1,
     val favoriteFeatureIds: List<String> = emptyList(),
-    val recentFeatureIds: List<String> = emptyList()
+    val recentFeatureIds: List<String> = emptyList(),
+    val homeGridMode: Boolean = false,
+    val lastBackupAtMs: Long = 0L,
+    val mouseCpiEstimate: Int = 800
 )
 
 @JsonClass(generateAdapter = true)
@@ -139,6 +142,11 @@ data class GameProfileData(
     val autoSwitchOnGameForeground: Boolean = true,
     val mouseDeviceFilter: String = "",
     val radialItems: List<RadialActionData> = emptyList(),
+    val pinned: Boolean = false,
+    val genreTag: String = "AUTO",
+    val lastPlayedAtMs: Long = 0L,
+    val autoDndOnLaunch: Boolean = false,
+    val isGlobalFallback: Boolean = false,
     val updatedAtMs: Long = System.currentTimeMillis()
 ) {
     companion object {

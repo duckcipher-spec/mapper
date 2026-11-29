@@ -36,6 +36,7 @@ class HomeFragment : Fragment() {
 
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = requireNotNull(_binding)
+    private var homeFeatureController: HomeFeatureController? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -54,6 +55,18 @@ class HomeFragment : Fragment() {
             showAutoDetectedAppPickerDialog()
         }
 
+        val controller = HomeFeatureController(
+            context = requireContext(),
+            scope = viewLifecycleOwner.lifecycleScope,
+            onProfilesRefresh = { renderProfiles(container.profileRepository.profiles.value) },
+            onLaunchGame = { profile -> showHowToPlayDialog(profile) }
+        )
+        homeFeatureController = controller
+        val homeRoot = (binding.root as? android.widget.ScrollView)?.getChildAt(0) as? ViewGroup
+        if (homeRoot != null) {
+            controller.attachTopBars(homeRoot)
+        }
+
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 container.profileRepository.profiles.collectLatest { list ->
@@ -63,21 +76,34 @@ class HomeFragment : Fragment() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        homeFeatureController?.refreshReadinessStatus()
+    }
+
     override fun onDestroyView() {
+        homeFeatureController = null
         _binding = null
         super.onDestroyView()
     }
 
     private fun renderProfiles(profiles: List<GameProfileData>) {
         val ctx = requireContext()
-        val detector = RelicApplication.from(ctx).container.freeFireDetector
-        binding.cardHomeEmpty.visibility = if (profiles.isEmpty()) View.VISIBLE else View.GONE
+        val container = RelicApplication.from(ctx).container
+        val detector = container.freeFireDetector
+        val ordered = homeFeatureController?.filterAndSortProfiles(profiles) ?: profiles
+        val isGrid = container.profileRepository.overlayConfig.value.homeGridMode
+        binding.cardHomeEmpty.visibility = if (ordered.isEmpty()) View.VISIBLE else View.GONE
         binding.containerGameCards.removeAllViews()
-        for (profile in profiles) {
+
+        val d = resources.displayMetrics.density
+        var rowPair: LinearLayout? = null
+        ordered.forEachIndexed { idx, profile ->
             val cardBinding = ItemGameCardBinding.inflate(layoutInflater, binding.containerGameCards, false)
             cardBinding.tvGameName.text = profile.displayName
             cardBinding.tvGamePkg.text = profile.packageName
-            cardBinding.tvGameNodes.text = getString(R.string.home_card_nodes_count, profile.nodes.size)
+            cardBinding.tvGameNodes.text = homeFeatureController?.formatCardSummary(profile)
+                ?: getString(R.string.home_card_nodes_count, profile.nodes.size)
             val appIcon = detector.loadAppIcon(profile.packageName)
             if (appIcon != null) {
                 cardBinding.frameGameIcon.background = null
@@ -91,7 +117,28 @@ class HomeFragment : Fragment() {
             cardBinding.gameCardClickable.setOnClickListener {
                 showHowToPlayDialog(profile)
             }
-            binding.containerGameCards.addView(cardBinding.root)
+            cardBinding.btnGameMenu.setOnClickListener { anchor ->
+                homeFeatureController?.showCardContextMenu(anchor, profile, profiles)
+            }
+
+            if (isGrid) {
+                if (idx % 2 == 0) {
+                    rowPair = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        )
+                    }
+                    binding.containerGameCards.addView(rowPair)
+                }
+                cardBinding.root.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (idx % 2 == 0) marginEnd = (8 * d).toInt()
+                }
+                rowPair?.addView(cardBinding.root)
+            } else {
+                binding.containerGameCards.addView(cardBinding.root)
+            }
         }
     }
 
@@ -109,14 +156,30 @@ class HomeFragment : Fragment() {
         }
 
         var allDetected: List<DetectedAppInfo> = emptyList()
+        var filterMode = 0
+        val filterRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            val pad = (4 * resources.displayMetrics.density).toInt()
+            setPadding(0, pad, 0, pad)
+        }
+        (listContainer.parent as? ViewGroup)?.let { parent ->
+            val idx = parent.indexOfChild(listContainer).coerceAtLeast(0)
+            parent.addView(filterRow, idx)
+        }
 
         fun renderFiltered(query: String) {
             listContainer.removeAllViews()
             val q = query.trim().lowercase()
+            val existingPkgs = container.profileRepository.profiles.value.map { it.packageName }.toSet()
+            val modeFiltered = when (filterMode) {
+                1 -> allDetected.filter { it.isFreeFireTarget || it.packageName.contains("game") || it.packageName.contains("tencent") || it.packageName.contains("mobile.legends") }
+                2 -> allDetected.filter { it.packageName !in existingPkgs }
+                else -> allDetected
+            }
             val filtered = if (q.isEmpty()) {
-                allDetected
+                modeFiltered
             } else {
-                allDetected.filter {
+                modeFiltered.filter {
                     it.displayName.lowercase().contains(q) || it.packageName.lowercase().contains(q)
                 }
             }
@@ -152,6 +215,25 @@ class HomeFragment : Fragment() {
                     })
                 }
             }
+        }
+
+        listOf("Semua" to 0, "Game" to 1, "Belum Ditambah" to 2).forEach { (label, mode) ->
+            filterRow.addView(TextView(ctx).apply {
+                text = label
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(ctx, R.color.accent_orange_end))
+                setBackgroundResource(R.drawable.bg_chip_active)
+                val d = resources.displayMetrics.density
+                setPadding((10 * d).toInt(), (5 * d).toInt(), (10 * d).toInt(), (5 * d).toInt())
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = (6 * d).toInt() }
+                setOnClickListener {
+                    filterMode = mode
+                    renderFiltered(searchInput.text?.toString().orEmpty())
+                }
+            })
         }
 
         searchInput.addTextChangedListener(object : TextWatcher {
@@ -237,6 +319,7 @@ class HomeFragment : Fragment() {
             tvStatus.text = getString(R.string.how_to_play_launching)
             val latestProfile = container.profileRepository.activeProfile.value ?: profile
             viewLifecycleOwner.lifecycleScope.launch {
+                homeFeatureController?.markLaunchedAndApplyDnd(latestProfile)
                 container.displayOverrideManager.applyProfilePresetForLaunch(latestProfile)
                 container.sessionBus.emit(SessionEvent.GameLaunched(latestProfile.packageName))
                 RelicForegroundService.startService(ctx, RelicForegroundService.ACTION_ARM_FOR_GAME)
