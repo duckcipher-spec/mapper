@@ -163,6 +163,10 @@ class OverlayWindowController(
         if (!attached) return
         cancelDeferredFilterAttach()
         dismissPanel()
+        detachView(panelView)
+        panelParams = null
+        panelView = null
+        noxoraPanelController = null
         filterView?.stopAnimations()
         detachView(filterView)
         filterView = null
@@ -833,6 +837,9 @@ class OverlayWindowController(
         val top = (dm.heightPixels - panelH) * 0.5f
 
         runCatching {
+            if (panel.parent != null) {
+                runCatching { windowManager.removeViewImmediate(panel) }
+            }
             windowManager.addView(panel, params)
             panelParams = params
             panelVisible = true

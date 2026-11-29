@@ -95,6 +95,10 @@ class NoxoraOverlayPanelController(
         root.findViewById<View>(R.id.btn_noxora_close).setOnClickListener { onClose() }
 
         val searchBox = root.findViewById<EditText>(R.id.et_noxora_search)
+        searchBox.setOnTouchListener { _, _ ->
+            onRequestFocus(true)
+            false
+        }
         searchBox.setOnFocusChangeListener { _, hasFocus -> onRequestFocus(hasFocus) }
         searchBox.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -571,7 +575,7 @@ class NoxoraOverlayPanelController(
                         res.onSuccess { info ->
                             Toast.makeText(context, "Terbaru: ${info.latestTag}", Toast.LENGTH_SHORT).show()
                             val i = Intent(Intent.ACTION_VIEW, Uri.parse(info.releaseUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            context.startActivity(i)
+                            runCatching { context.startActivity(i) }
                         }.onFailure {
                             Toast.makeText(context, "Gagal cek update", Toast.LENGTH_SHORT).show()
                         }
