@@ -523,6 +523,19 @@ class OverlayWindowController(
             }
         }
         view.setOnClickListener { togglePanel() }
+        view.setOnGenericMotionListener { _, ev ->
+            if (!nativeBridge.isDaemonRingsAttached() &&
+                (ev.actionMasked == MotionEvent.ACTION_HOVER_MOVE || ev.actionMasked == MotionEvent.ACTION_HOVER_ENTER)
+            ) {
+                cursorView?.updateCursorPosition(ev.rawX, ev.rawY, true)
+                true
+            } else {
+                false
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            view.pointerIcon = android.view.PointerIcon.getSystemIcon(themedContext, android.view.PointerIcon.TYPE_NULL)
+        }
 
         runCatching {
             windowManager.addView(view, params)
@@ -861,7 +874,10 @@ class OverlayWindowController(
             params.blurBehindRadius = 24
         }
 
-        panel.isFocusableInTouchMode = true
+        panel.isFocusableInTouchMode = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            panel.pointerIcon = android.view.PointerIcon.getSystemIcon(themedContext, android.view.PointerIcon.TYPE_NULL)
+        }
         panel.setOnKeyListener { _, keyCode, event ->
             if (activeCaptureTarget != null && event.action == KeyEvent.ACTION_DOWN) {
                 assignCapturedKey(KeyCodeFormatter.fromAndroidKeyCode(keyCode))

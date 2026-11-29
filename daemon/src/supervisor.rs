@@ -59,6 +59,7 @@ fn spawn_evdev_reader(
                     }
                     if let Ok(mut ctrl) = grab_ctrl.lock() {
                         if need_rescan {
+                            thread::sleep(Duration::from_millis(150));
                             ctrl.rescan_and_grab(true);
                         } else {
                             for entry in ctrl.entries() {
