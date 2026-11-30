@@ -104,6 +104,7 @@ class HomeFragment : Fragment() {
             cardBinding.tvGamePkg.text = profile.packageName
             cardBinding.tvGameNodes.text = homeFeatureController?.formatCardSummary(profile)
                 ?: getString(R.string.home_card_nodes_count, profile.nodes.size)
+            cardBinding.tvGamePlayChip.visibility = if (isGrid) View.GONE else View.VISIBLE
             val appIcon = detector.loadAppIcon(profile.packageName)
             if (appIcon != null) {
                 cardBinding.frameGameIcon.background = null

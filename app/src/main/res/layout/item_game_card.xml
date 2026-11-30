@@ -44,20 +44,24 @@
 
             <TextView
                 android:id="@+id/tv_game_name"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:textAppearance="@style/TextAppearance.Relic.Title" />
 
             <TextView
                 android:id="@+id/tv_game_pkg"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:textAppearance="@style/TextAppearance.Relic.Body" />
 
             <TextView
                 android:id="@+id/tv_game_nodes"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:ellipsize="end"
@@ -68,19 +72,10 @@
         </LinearLayout>
 
         <TextView
-            android:id="@+id/btn_game_menu"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:layout_marginEnd="6dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:gravity="center"
-            android:text="⋮"
-            android:textAppearance="@style/TextAppearance.Relic.Title"
-            android:textSize="18sp" />
-
-        <TextView
+            android:id="@+id/tv_game_play_chip"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
             android:background="@drawable/bg_chip_active"
             android:paddingStart="12dp"
             android:paddingTop="6dp"
@@ -90,6 +85,17 @@
             android:textColor="@color/accent_orange_end"
             android:textSize="12sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_game_menu"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="6dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:gravity="center"
+            android:text="⋮"
+            android:textAppearance="@style/TextAppearance.Relic.Title"
+            android:textSize="18sp" />
 
         <ImageView
             android:layout_width="22dp"

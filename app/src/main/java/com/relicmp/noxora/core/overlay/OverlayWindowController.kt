@@ -124,6 +124,7 @@ class OverlayWindowController(
 
     private var panelParams: WindowManager.LayoutParams? = null
     private var lastAttachDurationMs: Long = 0L
+    private var lastCursorVisibleState: Boolean? = null
 
     fun isAttached(): Boolean = attached
 
@@ -225,8 +226,7 @@ class OverlayWindowController(
             panelView?.let { pv ->
                 panelParams?.let { pp ->
                     val density = geometry.safeDensityDpi / 160f
-                    val panelW = (w * 0.84f).toInt().coerceIn(320, (700 * density).toInt())
-                    val panelH = (h * 0.78f).toInt().coerceIn(240, h - (56 * density).toInt())
+                    val (panelW, panelH) = computeBoxPanelDimensions(w, h, density)
                     pp.width = panelW
                     pp.height = panelH
                     runCatching { windowManager.updateViewLayout(pv, pp) }
@@ -254,11 +254,23 @@ class OverlayWindowController(
             }
         }
         if (panelVisible) {
-            panelView?.alpha = config.panelOpacity.coerceIn(0.65f, 1f)
+            panelView?.let { pv ->
+                pv.alpha = config.panelOpacity.coerceIn(0.65f, 1f)
+                panelParams?.let { pp ->
+                    val dm = pv.resources.displayMetrics
+                    val (pw, ph) = computeBoxPanelDimensions(dm.widthPixels, dm.heightPixels, dm.density)
+                    if (pp.width != pw || pp.height != ph) {
+                        pp.width = pw
+                        pp.height = ph
+                        runCatching { windowManager.updateViewLayout(pv, pp) }
+                    }
+                }
+            }
         }
         cursorView?.applyModel(config.cursorModelId, config.cursorColorArgb, config.cursorOpacity)
         cursorView?.setBatterySaver(config.batterySaverEnabled)
         filterView?.setBatterySaver(config.batterySaverEnabled)
+        crosshairView?.setBatterySaver(config.batterySaverEnabled)
         crosshairView?.applyConfig(config.crosshair, viewModeActive = !panelVisible && !nativeBridge.telemetry.value.cursorVisible)
         hudView?.apply {
             showKeystrokes = config.keystrokeHudEnabled
@@ -290,6 +302,10 @@ class OverlayWindowController(
     fun updateCursorFrame(x: Float, y: Float, visible: Boolean) {
         cursorView?.updateCursorPosition(x, y, visible)
         val cfg = profileRepository.overlayConfig.value
+        if (lastCursorVisibleState != null && lastCursorVisibleState != visible && cfg.editGHapticEnabled) {
+            handleView?.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+        }
+        lastCursorVisibleState = visible
         crosshairView?.applyConfig(cfg.crosshair, viewModeActive = !panelVisible && !visible)
         hudView?.let { hud ->
             if (cfg.telemetryHudEnabled) {
@@ -434,7 +450,11 @@ class OverlayWindowController(
         val view = inflater.inflate(R.layout.overlay_circle_handle, null)
         view.findViewById<ImageView>(R.id.overlay_handle_logo)?.apply {
             clipToOutline = true
-            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(v: View, outline: android.graphics.Outline) {
+                    outline.setOval(0, 0, v.width, v.height)
+                }
+            }
         }
         val cfg = profileRepository.overlayConfig.value
         val dm = themedContext.resources.displayMetrics
@@ -674,12 +694,17 @@ class OverlayWindowController(
 
             val label = nodeView.findViewById<TextView>(R.id.node_key_label)
             val icon = nodeView.findViewById<ImageView>(R.id.node_type_icon)
-            label.text = when (node.type) {
+            val defaultLbl = when (node.type) {
                 MappingNodeType.JOYSTICK -> "${KeyCodeFormatter.labelFor(node.keyUp)}${KeyCodeFormatter.labelFor(node.keyLeft)}${KeyCodeFormatter.labelFor(node.keyDown)}${KeyCodeFormatter.labelFor(node.keyRight)}"
                 MappingNodeType.VIEW -> "VIEW"
                 else -> KeyCodeFormatter.labelFor(node.keyCode)
             }
+            label.text = node.customLabel.ifBlank { defaultLbl }
             icon.setImageResource(iconForType(node.type))
+            if (node.customColorArgb != 0) {
+                label.setTextColor(node.customColorArgb)
+                icon.setColorFilter(node.customColorArgb)
+            }
 
             if (canvasEditMode) {
                 var startRawX = 0f
@@ -710,11 +735,17 @@ class OverlayWindowController(
                             true
                         }
                         MotionEvent.ACTION_MOVE -> {
-                            val nx = (origX + (ev.rawX - startRawX)).coerceIn(0f, screenW - sizePx)
-                            val ny = (origY + (ev.rawY - startRawY)).coerceIn(0f, screenH - sizePx)
-                            v.x = nx
-                            v.y = ny
-                            updateNodePosition(node.id, (nx + sizePx * 0.5f) / screenW, (ny + sizePx * 0.5f) / screenH)
+                            var xNorm = ((origX + (ev.rawX - startRawX)) + sizePx * 0.5f) / screenW
+                            var yNorm = ((origY + (ev.rawY - startRawY)) + sizePx * 0.5f) / screenH
+                            if (profileRepository.overlayConfig.value.snapGridEnabled) {
+                                xNorm = kotlin.math.round(xNorm / 0.025f) * 0.025f
+                                yNorm = kotlin.math.round(yNorm / 0.025f) * 0.025f
+                            }
+                            xNorm = xNorm.coerceIn(0.03f, 0.97f)
+                            yNorm = yNorm.coerceIn(0.03f, 0.97f)
+                            v.x = (xNorm * screenW - sizePx * 0.5f).coerceIn(0f, screenW - sizePx)
+                            v.y = (yNorm * screenH - sizePx * 0.5f).coerceIn(0f, screenH - sizePx)
+                            updateNodePosition(node.id, xNorm, yNorm)
                             true
                         }
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -757,6 +788,21 @@ class OverlayWindowController(
         } else {
             openPanel()
         }
+    }
+
+    private fun computeBoxPanelDimensions(screenW: Int, screenH: Int, density: Float): Pair<Int, Int> {
+        val cfg = profileRepository.overlayConfig.value
+        val (maxWdp, hRatio) = when (cfg.panelSizeMode) {
+            "COMPACT" -> 420f to 0.72f
+            "LARGE" -> 580f to 0.86f
+            else -> 490f to 0.78f
+        }
+        val maxAvailW = (screenW - (24 * density).toInt()).coerceAtLeast(280)
+        val maxAvailH = (screenH - (32 * density).toInt()).coerceAtLeast(240)
+        val panelH = (screenH * hRatio).toInt().coerceIn(240, maxAvailH)
+        val targetBoxW = (maxWdp * density).toInt().coerceAtMost((panelH * 1.35f).toInt())
+        val panelW = targetBoxW.coerceIn(300, maxAvailW)
+        return panelW to panelH
     }
 
     private fun openPanel() {
@@ -835,6 +881,50 @@ class OverlayWindowController(
                     override fun isKeyCaptureActive(): Boolean = activeCaptureTarget != null
                     override fun getCaptureRemainingSec(): Int =
                         (((captureDeadlineMs - System.currentTimeMillis()).coerceAtLeast(0L) + 999L) / 1000L).toInt()
+                    override fun duplicateSelectedNode() {
+                        val targetId = selectedNodeId ?: return
+                        val current = workingProfile ?: return
+                        val src = current.nodes.firstOrNull { it.id == targetId } ?: return
+                        if (validator.validateCanAddType(current.nodes, src.type) is ValidationResult.SingletonExceeded) {
+                            showWarning(themedContext.getString(R.string.node_singleton_limit_error, src.type.name))
+                            return
+                        }
+                        val slot = validator.allocateIsolatedSlot(current.nodes, src.type)
+                        val copy = src.copy(
+                            id = UUID.randomUUID().toString(),
+                            xNorm = (src.xNorm + 0.05f).coerceIn(0.05f, 0.95f),
+                            yNorm = (src.yNorm + 0.05f).coerceIn(0.05f, 0.95f),
+                            keyCode = 0,
+                            slotId = slot
+                        )
+                        workingProfile = current.copy(nodes = current.nodes + copy)
+                        selectedNodeId = copy.id
+                        persistWorkingProfile(syncNative = true)
+                        refreshCanvasNodes()
+                    }
+                    override fun updateSelectedNodeCustomLabel(label: String) {
+                        mutateSelectedNode { it.copy(customLabel = label) }
+                        persistWorkingProfile(syncNative = false)
+                    }
+                    override fun updateSelectedNodeCustomColor(colorArgb: Int) {
+                        mutateSelectedNode { it.copy(customColorArgb = colorArgb) }
+                        persistWorkingProfile(syncNative = false)
+                    }
+                    override fun cycleCrosshairTheme() {
+                        val themes = com.relicmp.noxora.ui.components.CrosshairOverlayView.THEME_NAMES.map { it.first }
+                        profileRepository.updateOverlayConfig { cfg ->
+                            val next = themes[(themes.indexOf(cfg.crosshair.shape) + 1) % themes.size]
+                            cfg.copy(crosshair = cfg.crosshair.copy(enabled = true, shape = next))
+                        }
+                        applyOverlayConfig(profileRepository.overlayConfig.value)
+                    }
+                    override fun panicResetAll() {
+                        cancelKeyCapture(showNotice = false)
+                        canvasEditMode = false
+                        setCanvasEditable(false)
+                        nativeBridge.setMode(com.relicmp.noxora.domain.protocol.RelicBinaryProtocol.MODE_UI)
+                        displayOverrideManager.restoreOriginalAsync("Panic Reset Darurat")
+                    }
                 },
                 onToggleCanvasEditMode = {
                     canvasEditMode = !canvasEditMode
@@ -849,18 +939,8 @@ class OverlayWindowController(
             noxoraPanelController = controller
         }
         noxoraPanelController?.renderAll()
-        val cfg = profileRepository.overlayConfig.value
         val dm = themedContext.resources.displayMetrics
-        val (maxWdp, hRatio) = when (cfg.panelSizeMode) {
-            "COMPACT" -> 420f to 0.72f
-            "LARGE" -> 580f to 0.86f
-            else -> 490f to 0.78f
-        }
-        val maxAvailW = (dm.widthPixels - (24 * dm.density).toInt()).coerceAtLeast(280)
-        val maxAvailH = (dm.heightPixels - (32 * dm.density).toInt()).coerceAtLeast(240)
-        val panelH = (dm.heightPixels * hRatio).toInt().coerceIn(240, maxAvailH)
-        val targetBoxW = (maxWdp * dm.density).toInt().coerceAtMost((panelH * 1.35f).toInt())
-        val panelW = targetBoxW.coerceIn(300, maxAvailW)
+        val (panelW, panelH) = computeBoxPanelDimensions(dm.widthPixels, dm.heightPixels, dm.density)
         val params = WindowManager.LayoutParams(
             panelW,
             panelH,
@@ -923,7 +1003,7 @@ class OverlayWindowController(
             setCanvasEditable(canvasEditMode)
             bringCursorToFront()
             panel.alpha = 0f
-            MotionSpring.alphaTo(panel, cfg.panelOpacity.coerceIn(0.65f, 1f))
+            MotionSpring.alphaTo(panel, profileRepository.overlayConfig.value.panelOpacity.coerceIn(0.65f, 1f))
             nativeBridge.updateOverlayRect(left, top, left + panelW, top + panelH, true)
             nativeBridge.setMode(com.relicmp.noxora.domain.protocol.RelicBinaryProtocol.MODE_UI)
         }
@@ -1316,6 +1396,7 @@ class OverlayWindowController(
         activeCaptureTarget = target
         captureDeadlineMs = System.currentTimeMillis() + KEY_CAPTURE_TIMEOUT_MS
         nativeBridge.setKeyCaptureEnabled(true)
+        panelView?.isFocusableInTouchMode = true
         setPanelFocusable(true)
         panelView?.requestFocus()
         updateKeyCaptureBanner()
@@ -1328,6 +1409,7 @@ class OverlayWindowController(
         activeCaptureTarget = null
         mainHandler.removeCallbacks(keyCapturePollRunnable)
         nativeBridge.setKeyCaptureEnabled(false)
+        panelView?.isFocusableInTouchMode = false
         setPanelFocusable(false)
         updateKeyCaptureBanner()
         if (wasActive && showNotice) {
@@ -1520,6 +1602,7 @@ class OverlayWindowController(
                                 if (it.id == target.nodeId) it.copy(keyCode = linuxKeyCode) else it
                             }
                         )
+                        persistWorkingProfile(syncNative = true)
                         showWarning(null)
                     }
                     is ValidationResult.DuplicateKey -> {
@@ -1545,6 +1628,7 @@ class OverlayWindowController(
                                 }
                             }
                         )
+                        persistWorkingProfile(syncNative = true)
                         showWarning(null)
                     }
                     is ValidationResult.DuplicateKey -> {

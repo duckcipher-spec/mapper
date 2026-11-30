@@ -36,7 +36,12 @@ data class CrosshairConfigData(
     val colorArgb: Int = 0xFF00FF88.toInt(),
     val sizeDp: Float = 18f,
     val thicknessDp: Float = 2f,
-    val showOnlyInViewMode: Boolean = true
+    val showOnlyInViewMode: Boolean = true,
+    val offsetXDp: Float = 0f,
+    val offsetYDp: Float = 0f,
+    val opacity: Float = 0.95f,
+    val fireFeedbackEnabled: Boolean = false,
+    val rgbPulseEnabled: Boolean = false
 )
 
 @JsonClass(generateAdapter = true)
@@ -64,7 +69,9 @@ data class MappingNodeData(
     val swipeDurationMs: Int = 120,
     val macroSteps: List<MacroStepData> = emptyList(),
     val silentWalkKeyCode: Int = 0,
-    val silentWalkRadiusRatio: Float = 0.48f
+    val silentWalkRadiusRatio: Float = 0.48f,
+    val customLabel: String = "",
+    val customColorArgb: Int = 0
 )
 
 @JsonClass(generateAdapter = true)
@@ -117,7 +124,11 @@ data class OverlayCursorConfig(
     val recentFeatureIds: List<String> = emptyList(),
     val homeGridMode: Boolean = false,
     val lastBackupAtMs: Long = 0L,
-    val mouseCpiEstimate: Int = 800
+    val mouseCpiEstimate: Int = 800,
+    val snapGridEnabled: Boolean = false,
+    val touchIndicatorEnabled: Boolean = false,
+    val editGHapticEnabled: Boolean = true,
+    val crosshairHotkey: Int = 62
 )
 
 @JsonClass(generateAdapter = true)

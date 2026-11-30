@@ -72,6 +72,11 @@ interface NoxoraMappingEditorBridge {
     fun cancelKeyCapture()
     fun isKeyCaptureActive(): Boolean
     fun getCaptureRemainingSec(): Int
+    fun duplicateSelectedNode()
+    fun updateSelectedNodeCustomLabel(label: String)
+    fun updateSelectedNodeCustomColor(colorArgb: Int)
+    fun cycleCrosshairTheme()
+    fun panicResetAll()
 }
 
 class NoxoraOverlayPanelController(
@@ -100,7 +105,11 @@ class NoxoraOverlayPanelController(
         rootView = root
         val headerLogo = root.findViewById<ImageView>(R.id.iv_noxora_header_logo)
         headerLogo.clipToOutline = true
-        headerLogo.outlineProvider = ViewOutlineProvider.BACKGROUND
+        headerLogo.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(v: View, outline: android.graphics.Outline) {
+                outline.setOval(0, 0, v.width, v.height)
+            }
+        }
 
         val dm = context.resources.displayMetrics
         val widthDp = dm.widthPixels / d
@@ -342,6 +351,28 @@ class NoxoraOverlayPanelController(
         })
         container.addView(quickRow)
 
+        val quickRow2 = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (8 * d).toInt() }
+        }
+        quickRow2.addView(secondaryButton("Ganti Tema Crosshair") {
+            mappingBridge.cycleCrosshairTheme()
+            renderContent()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, (34 * d).toInt(), 1f).apply { marginEnd = (6 * d).toInt() }
+        })
+        quickRow2.addView(secondaryButton("Panic Reset Darurat") {
+            mappingBridge.panicResetAll()
+            Toast.makeText(context, "Layar asli & input dipulihkan", Toast.LENGTH_SHORT).show()
+            renderContent()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, (34 * d).toInt(), 1f)
+        })
+        container.addView(quickRow2)
+
         val recentIds = ctx.overlayConfig.recentFeatureIds
         val recents = recentIds.mapNotNull { id -> features.firstOrNull { it.id == id } }
         if (recents.isNotEmpty()) {
@@ -513,6 +544,44 @@ class NoxoraOverlayPanelController(
                     container.addView(buildSlider("Y-Drag Boost", vc.yDragBoost, 0.5f, 2.0f, "%.2fx") { v ->
                         saveViewConfig { it.copy(yDragBoost = v) }
                     })
+                    val stepRow = LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply { bottomMargin = (8 * d).toInt() }
+                    }
+                    stepRow.addView(secondaryButton("Sens -0.2") {
+                        saveViewConfig {
+                            it.copy(
+                                sensitivityX = (it.sensitivityX - 0.2f).coerceIn(0.5f, 10f),
+                                sensitivityY = (it.sensitivityY - 0.2f).coerceIn(0.5f, 10f)
+                            )
+                        }
+                        renderContent()
+                    }.apply {
+                        layoutParams = LinearLayout.LayoutParams(0, (34 * d).toInt(), 1f).apply { marginEnd = (6 * d).toInt() }
+                    })
+                    stepRow.addView(secondaryButton("Sens +0.2") {
+                        saveViewConfig {
+                            it.copy(
+                                sensitivityX = (it.sensitivityX + 0.2f).coerceIn(0.5f, 10f),
+                                sensitivityY = (it.sensitivityY + 0.2f).coerceIn(0.5f, 10f)
+                            )
+                        }
+                        renderContent()
+                    }.apply {
+                        layoutParams = LinearLayout.LayoutParams(0, (34 * d).toInt(), 1f)
+                    })
+                    container.addView(stepRow)
+                    container.addView(SwitchMaterial(context).apply {
+                        text = "Haptic Ringan Saat Edit G"
+                        setTextColor(0xFFFFFFFF.toInt())
+                        isChecked = cfg.editGHapticEnabled
+                        setOnCheckedChangeListener { _, checked ->
+                            profileRepository.updateOverlayConfig { it.copy(editGHapticEnabled = checked) }
+                        }
+                    })
                     container.addView(secondaryButton("Reset View Config ke Default") {
                         saveViewConfig { ViewConfigData() }
                         renderContent()
@@ -555,16 +624,127 @@ class NoxoraOverlayPanelController(
                 }
             }
             "custom_crosshair" -> {
-                val shapes = listOf("CROSS_DOT", "DOT", "CROSS", "CIRCLE")
-                container.addView(secondaryButton("Bentuk: ${cfg.crosshair.shape} (Ketuk untuk ganti)") {
-                    val next = shapes[(shapes.indexOf(cfg.crosshair.shape) + 1) % shapes.size]
-                    profileRepository.updateOverlayConfig { it.copy(crosshair = it.crosshair.copy(shape = next)) }
-                    onOverlayVisualsChanged()
-                    renderContent()
-                })
-                container.addView(buildSlider("Ukuran Crosshair", cfg.crosshair.sizeDp, 8f, 40f, "%.0f dp") { v ->
+                container.addView(sectionHeader("Tema Crosshair"))
+                val themes = com.relicmp.noxora.ui.components.CrosshairOverlayView.THEME_NAMES
+                themes.chunked(2).forEach { pair ->
+                    val row = LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply { bottomMargin = (6 * d).toInt() }
+                    }
+                    pair.forEachIndexed { idx, (id, label) ->
+                        val activeTheme = (cfg.crosshair.shape == id)
+                        val btn = if (activeTheme) {
+                            accentButton(label) {
+                                profileRepository.updateOverlayConfig { it.copy(crosshair = it.crosshair.copy(enabled = true, shape = id)) }
+                                onOverlayVisualsChanged()
+                                renderContent()
+                            }
+                        } else {
+                            secondaryButton(label) {
+                                profileRepository.updateOverlayConfig { it.copy(crosshair = it.crosshair.copy(enabled = true, shape = id)) }
+                                onOverlayVisualsChanged()
+                                renderContent()
+                            }
+                        }
+                        btn.layoutParams = LinearLayout.LayoutParams(0, (34 * d).toInt(), 1f).apply {
+                            if (idx == 0 && pair.size > 1) marginEnd = (6 * d).toInt()
+                        }
+                        row.addView(btn)
+                    }
+                    container.addView(row)
+                }
+
+                container.addView(sectionHeader("Warna Crosshair"))
+                val colors = listOf(
+                    0xFF00FF88.toInt(),
+                    0xFFFF3B30.toInt(),
+                    0xFF00E5FF.toInt(),
+                    0xFFFFD60A.toInt(),
+                    0xFFFFFFFF.toInt(),
+                    0xFFFF8A14.toInt(),
+                    0xFFBF5AF2.toInt(),
+                    0xFFFF2D55.toInt()
+                )
+                val colorRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = (8 * d).toInt() }
+                }
+                for (c in colors) {
+                    val selected = (cfg.crosshair.colorArgb == c)
+                    val swatch = View(context).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, (26 * d).toInt(), 1f).apply {
+                            marginEnd = (4 * d).toInt()
+                        }
+                        setBackgroundColor(c)
+                        alpha = if (selected) 1f else 0.55f
+                        setOnClickListener {
+                            profileRepository.updateOverlayConfig { it.copy(crosshair = it.crosshair.copy(colorArgb = c)) }
+                            onOverlayVisualsChanged()
+                            renderContent()
+                        }
+                    }
+                    colorRow.addView(swatch)
+                }
+                container.addView(colorRow)
+
+                container.addView(buildSlider("Ukuran Crosshair", cfg.crosshair.sizeDp, 8f, 48f, "%.0f dp") { v ->
                     profileRepository.updateOverlayConfig { it.copy(crosshair = it.crosshair.copy(sizeDp = v)) }
                     onOverlayVisualsChanged()
+                })
+                container.addView(buildSlider("Ketebalan Garis", cfg.crosshair.thicknessDp, 1f, 6f, "%.1f dp") { v ->
+                    profileRepository.updateOverlayConfig { it.copy(crosshair = it.crosshair.copy(thicknessDp = v)) }
+                    onOverlayVisualsChanged()
+                })
+                container.addView(buildSlider("Offset Horizontal (X)", cfg.crosshair.offsetXDp, -20f, 20f, "%.0f dp") { v ->
+                    profileRepository.updateOverlayConfig { it.copy(crosshair = it.crosshair.copy(offsetXDp = v)) }
+                    onOverlayVisualsChanged()
+                })
+                container.addView(buildSlider("Offset Vertikal (Y)", cfg.crosshair.offsetYDp, -20f, 20f, "%.0f dp") { v ->
+                    profileRepository.updateOverlayConfig { it.copy(crosshair = it.crosshair.copy(offsetYDp = v)) }
+                    onOverlayVisualsChanged()
+                })
+                container.addView(buildSlider("Opasitas Crosshair", cfg.crosshair.opacity, 0.2f, 1.0f, "%.0f%%", 100f) { v ->
+                    profileRepository.updateOverlayConfig { it.copy(crosshair = it.crosshair.copy(opacity = v)) }
+                    onOverlayVisualsChanged()
+                })
+                container.addView(SwitchMaterial(context).apply {
+                    text = "Visual Fire Feedback (Efek Tembak)"
+                    setTextColor(0xFFFFFFFF.toInt())
+                    isChecked = cfg.crosshair.fireFeedbackEnabled
+                    setOnCheckedChangeListener { _, checked ->
+                        profileRepository.updateOverlayConfig { it.copy(crosshair = it.crosshair.copy(fireFeedbackEnabled = checked)) }
+                        onOverlayVisualsChanged()
+                    }
+                })
+                container.addView(SwitchMaterial(context).apply {
+                    text = "Crosshair RGB Pulse"
+                    setTextColor(0xFFFFFFFF.toInt())
+                    isChecked = cfg.crosshair.rgbPulseEnabled
+                    setOnCheckedChangeListener { _, checked ->
+                        profileRepository.updateOverlayConfig { it.copy(crosshair = it.crosshair.copy(rgbPulseEnabled = checked)) }
+                        onOverlayVisualsChanged()
+                    }
+                })
+                container.addView(SwitchMaterial(context).apply {
+                    text = "Hanya Muncul Saat Mode Aim/View"
+                    setTextColor(0xFFFFFFFF.toInt())
+                    isChecked = cfg.crosshair.showOnlyInViewMode
+                    setOnCheckedChangeListener { _, checked ->
+                        profileRepository.updateOverlayConfig { it.copy(crosshair = it.crosshair.copy(showOnlyInViewMode = checked)) }
+                        onOverlayVisualsChanged()
+                    }
+                })
+                container.addView(secondaryButton("Reset Crosshair ke Default") {
+                    profileRepository.updateOverlayConfig { it.copy(crosshair = com.relicmp.noxora.data.model.CrosshairConfigData(enabled = true)) }
+                    onOverlayVisualsChanged()
+                    renderContent()
                 })
             }
             "display_override" -> {
@@ -607,6 +787,19 @@ class NoxoraOverlayPanelController(
                         Toast.makeText(context, "Kode profil disalin", Toast.LENGTH_SHORT).show()
                     }
                 })
+                if (profile != null) {
+                    val code = ProfileQrCodec.encodeShareString(serializer.exportToJson(profile))
+                    val qrBmp = ProfileQrCodec.renderQrMatrixBitmap(code, (130 * d).toInt())
+                    val qrView = ImageView(context).apply {
+                        setImageBitmap(qrBmp)
+                        layoutParams = LinearLayout.LayoutParams((130 * d).toInt(), (130 * d).toInt()).apply {
+                            gravity = Gravity.CENTER_HORIZONTAL
+                            topMargin = (6 * d).toInt()
+                            bottomMargin = (8 * d).toInt()
+                        }
+                    }
+                    container.addView(qrView)
+                }
                 container.addView(secondaryButton("Backup ke Documents") {
                     val file = QuickStartPresetCatalog.backupProfilesToDocuments(context, profileRepository.profiles.value, serializer)
                     Toast.makeText(context, if (file != null) "Tersimpan: ${file.name}" else "Gagal backup", Toast.LENGTH_SHORT).show()
@@ -641,6 +834,24 @@ class NoxoraOverlayPanelController(
         container.addView(accentButton(if (isCanvasEditMode()) "Deactivate Edit Mode" else "Activate Edit Mode (Auto-Minimize)") {
             onToggleCanvasEditMode()
             renderContent()
+        })
+
+        val cfg = profileRepository.overlayConfig.value
+        container.addView(SwitchMaterial(context).apply {
+            text = "Snap-to-Grid Saat Geser Node"
+            setTextColor(0xFFFFFFFF.toInt())
+            isChecked = cfg.snapGridEnabled
+            setOnCheckedChangeListener { _, checked ->
+                profileRepository.updateOverlayConfig { it.copy(snapGridEnabled = checked) }
+            }
+        })
+        container.addView(SwitchMaterial(context).apply {
+            text = "Indikator Sentuhan Kalibrasi"
+            setTextColor(0xFFFFFFFF.toInt())
+            isChecked = cfg.touchIndicatorEnabled
+            setOnCheckedChangeListener { _, checked ->
+                profileRepository.updateOverlayConfig { it.copy(touchIndicatorEnabled = checked) }
+            }
         })
 
         val row1 = LinearLayout(context).apply {
@@ -804,6 +1015,47 @@ class NoxoraOverlayPanelController(
                     mappingBridge.updateSelectedNodeSize(v)
                 })
 
+                container.addView(sectionHeader("Label & Warna Custom Node"))
+                val lblRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = (6 * d).toInt() }
+                }
+                listOf("Tembak", "Gloo", "Scope", "Lompat", "").forEachIndexed { idx, lbl ->
+                    lblRow.addView(secondaryButton(if (lbl.isEmpty()) "Reset" else lbl) {
+                        mappingBridge.updateSelectedNodeCustomLabel(lbl)
+                        renderContent()
+                    }.apply {
+                        layoutParams = LinearLayout.LayoutParams(0, (32 * d).toInt(), 1f).apply {
+                            if (idx < 4) marginEnd = (4 * d).toInt()
+                        }
+                    })
+                }
+                container.addView(lblRow)
+
+                val nodeColors = listOf(0, 0xFF627CE1.toInt(), 0xFF43CE91.toInt(), 0xFFFF8A14.toInt(), 0xFFFF3B30.toInt(), 0xFF00E5FF.toInt())
+                val nColorRow = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = (8 * d).toInt() }
+                }
+                for (nc in nodeColors) {
+                    nColorRow.addView(View(context).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, (24 * d).toInt(), 1f).apply { marginEnd = (4 * d).toInt() }
+                        setBackgroundColor(if (nc == 0) 0xFF30333B.toInt() else nc)
+                        alpha = if (selectedNode.customColorArgb == nc) 1f else 0.55f
+                        setOnClickListener {
+                            mappingBridge.updateSelectedNodeCustomColor(nc)
+                            renderContent()
+                        }
+                    })
+                }
+                container.addView(nColorRow)
+
                 val actRow = LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     layoutParams = LinearLayout.LayoutParams(
@@ -811,14 +1063,20 @@ class NoxoraOverlayPanelController(
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     ).apply { topMargin = (6 * d).toInt() }
                 }
-                actRow.addView(accentButton("Save Mapping") {
+                actRow.addView(accentButton("Save") {
                     mappingBridge.saveProfile()
                     Toast.makeText(context, "Mapping tersimpan", Toast.LENGTH_SHORT).show()
                     renderContent()
                 }.apply {
-                    layoutParams = LinearLayout.LayoutParams(0, (36 * d).toInt(), 1f).apply { marginEnd = (6 * d).toInt() }
+                    layoutParams = LinearLayout.LayoutParams(0, (36 * d).toInt(), 1f).apply { marginEnd = (4 * d).toInt() }
                 })
-                actRow.addView(secondaryButton("Delete Node") {
+                actRow.addView(secondaryButton("Duplikat") {
+                    mappingBridge.duplicateSelectedNode()
+                    renderContent()
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(0, (36 * d).toInt(), 1f).apply { marginEnd = (4 * d).toInt() }
+                })
+                actRow.addView(secondaryButton("Delete") {
                     mappingBridge.deleteSelectedNode()
                     renderContent()
                 }.apply {
@@ -948,7 +1206,11 @@ class NoxoraOverlayPanelController(
     private fun accentButton(label: String, onClick: () -> Unit): Button = Button(context).apply {
         text = label
         isAllCaps = false
-        textSize = 12f
+        textSize = 11f
+        maxLines = 1
+        minWidth = 0
+        minimumWidth = 0
+        setPadding((6 * d).toInt(), 0, (6 * d).toInt(), 0)
         setTextColor(Color.WHITE)
         setBackgroundResource(R.drawable.bg_noxora_accent_btn)
         layoutParams = LinearLayout.LayoutParams(
@@ -961,7 +1223,11 @@ class NoxoraOverlayPanelController(
     private fun secondaryButton(label: String, onClick: () -> Unit): Button = Button(context).apply {
         text = label
         isAllCaps = false
-        textSize = 12f
+        textSize = 11f
+        maxLines = 1
+        minWidth = 0
+        minimumWidth = 0
+        setPadding((6 * d).toInt(), 0, (6 * d).toInt(), 0)
         setTextColor(Color.WHITE)
         setBackgroundResource(R.drawable.bg_noxora_card)
         layoutParams = LinearLayout.LayoutParams(

@@ -95,15 +95,16 @@ class HomeFeatureController(
             val pad = (14 * d).toInt()
             setPadding(pad, pad, pad, pad)
         }
-        val topRow = LinearLayout(context).apply {
+        val topHeaderRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val tvStatus = TextView(context).apply {
-            setTextAppearance(R.style.TextAppearance_Relic_Body)
+        topHeaderRow.addView(TextView(context).apply {
+            text = "Status Sistem"
+            setTextAppearance(R.style.TextAppearance_Relic_Title)
+            textSize = 14f
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        statusTextView = tvStatus
+        })
 
         val btnReconnect = chipAction("Reconnect Daemon") {
             container.wirelessAdbManager.restartDaemon()
@@ -114,7 +115,7 @@ class HomeFeatureController(
             ).show()
             refreshReadinessStatus()
         }
-        val btnPermFix = chipAction("Izin") {
+        val btnPermFix = chipAction("Cek Izin") {
             if (!Settings.canDrawOverlays(context)) {
                 runCatching {
                     context.startActivity(
@@ -127,10 +128,21 @@ class HomeFeatureController(
                 Toast.makeText(context, "Semua izin utama aktif", Toast.LENGTH_SHORT).show()
             }
         }
-        topRow.addView(tvStatus)
-        topRow.addView(btnReconnect)
-        topRow.addView(btnPermFix)
-        readinessBox.addView(topRow)
+        topHeaderRow.addView(btnReconnect)
+        topHeaderRow.addView(btnPermFix.apply {
+            (layoutParams as LinearLayout.LayoutParams).marginEnd = 0
+        })
+
+        val tvStatus = TextView(context).apply {
+            setTextAppearance(R.style.TextAppearance_Relic_Body)
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, (6 * d).toInt(), 0, 0)
+        }
+        statusTextView = tvStatus
+
+        readinessBox.addView(topHeaderRow)
+        readinessBox.addView(tvStatus)
         readinessCard.addView(readinessBox)
         homeRoot.addView(readinessCard, insertIndex)
 
@@ -194,49 +206,83 @@ class HomeFeatureController(
         detectedBannerText = detTv
         homeRoot.addView(detCard, insertIndex + 2)
 
-        val toolsScroll = HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
+        val groupedCard = GlassCardView(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = (10 * d).toInt() }
         }
-        val toolsRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        val groupedBox = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (12 * d).toInt()
+            setPadding(pad, pad, pad, pad)
         }
 
-        val gridChip = chipAction(if (container.profileRepository.overlayConfig.value.homeGridMode) "Grid: ON" else "List") {}
+        fun addGroupRow(groupTitle: String, chips: List<View>) {
+            groupedBox.addView(TextView(context).apply {
+                text = groupTitle
+                setTextColor(ContextCompat.getColor(context, R.color.accent_orange_end))
+                textSize = 11f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setPadding(0, (4 * d).toInt(), 0, (4 * d).toInt())
+            })
+            val hs = HorizontalScrollView(context).apply {
+                isHorizontalScrollBarEnabled = false
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (4 * d).toInt() }
+            }
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            chips.forEach { row.addView(it) }
+            hs.addView(row)
+            groupedBox.addView(hs)
+        }
+
+        val gridChip = chipAction(if (container.profileRepository.overlayConfig.value.homeGridMode) "Tampilan: Grid" else "Tampilan: List") {}
         gridChip.setOnClickListener {
             container.profileRepository.updateOverlayConfig { it.copy(homeGridMode = !it.homeGridMode) }
-            gridChip.text = if (container.profileRepository.overlayConfig.value.homeGridMode) "Grid: ON" else "List"
+            gridChip.text = if (container.profileRepository.overlayConfig.value.homeGridMode) "Tampilan: Grid" else "Tampilan: List"
             onProfilesRefresh()
         }
-        toolsRow.addView(gridChip)
-
-        for (genre in HomeGenreFilter.entries) {
-            toolsRow.addView(chipAction(genre.label) {
+        val genreChips = listOf(gridChip) + HomeGenreFilter.entries.map { genre ->
+            chipAction(genre.label) {
                 selectedGenre = genre
                 onProfilesRefresh()
-            })
-        }
-
-        toolsRow.addView(chipAction("Preview Floating NOXORA") {
-            if (!Settings.canDrawOverlays(context)) {
-                Toast.makeText(context, "Aktifkan izin Overlay terlebih dahulu", Toast.LENGTH_SHORT).show()
-            } else {
-                RelicForegroundService.startService(context, RelicForegroundService.ACTION_SHOW_OVERLAY_NOW)
             }
-        })
-        toolsRow.addView(chipAction("Galeri Preset") { showPresetGalleryDialog() })
-        toolsRow.addView(chipAction("Impor .relic") { showImportRelicDialog() })
-        toolsRow.addView(chipAction("Uji Input Sandbox") { showInputSandboxDialog() })
-        toolsRow.addView(chipAction("CPI & Speed") { showMouseCpiDialog() })
-        toolsRow.addView(chipAction("Backup & Restore") { showBackupRestoreDialog() })
-        toolsRow.addView(chipAction("Profil Universal") { activateUniversalProfile() })
+        }
+        addGroupRow("Tampilan & Filter Genre", genreChips)
 
-        toolsScroll.addView(toolsRow)
-        homeRoot.addView(toolsScroll, insertIndex + 3)
+        addGroupRow(
+            "Kontrol & Overlay",
+            listOf(
+                chipAction("Preview Floating NOXORA") {
+                    if (!Settings.canDrawOverlays(context)) {
+                        Toast.makeText(context, "Aktifkan izin Overlay terlebih dahulu", Toast.LENGTH_SHORT).show()
+                    } else {
+                        RelicForegroundService.startService(context, RelicForegroundService.ACTION_SHOW_OVERLAY_NOW)
+                    }
+                },
+                chipAction("CPI & Speed") { showMouseCpiDialog() },
+                chipAction("Uji Input Sandbox") { showInputSandboxDialog() },
+                chipAction("Profil Universal") { activateUniversalProfile() }
+            )
+        )
+
+        addGroupRow(
+            "Preset & Backup",
+            listOf(
+                chipAction("Galeri Preset") { showPresetGalleryDialog() },
+                chipAction("Impor .relic") { showImportRelicDialog() },
+                chipAction("Backup & Restore") { showBackupRestoreDialog() }
+            )
+        )
+
+        groupedCard.addView(groupedBox)
+        homeRoot.addView(groupedCard, insertIndex + 3)
 
         val healthCard = GlassCardView(context).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -357,6 +403,22 @@ class HomeFeatureController(
         }
     }
 
+    private fun showUpdateAvailablePopup(info: com.relicmp.noxora.core.update.ReleaseUpdateInfo) {
+        val dlg = GlassDialog(context)
+        val box = dialogContainer("Versi Baru Tersedia (${info.latestTag})")
+        box.addView(TextView(context).apply {
+            setTextAppearance(R.style.TextAppearance_Relic_Body)
+            text = "Versi terpasang: v${BuildConfig.VERSION_NAME}\nVersi terbaru: ${info.latestTag}\n\nUnduh pembaruan APK sesuai perangkat Anda sekarang?"
+        })
+        box.addView(dialogButton("Unduh Sekarang") {
+            dlg.dismiss()
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.apkDownloadUrl))) }
+        })
+        box.addView(dialogButton("Nanti") { dlg.dismiss() })
+        dlg.setContentView(wrapCard(box))
+        runCatching { dlg.show() }
+    }
+
     private fun checkUpdatesAndNewGamesOnce() {
         if (updateCheckedOnce) return
         updateCheckedOnce = true
@@ -366,6 +428,7 @@ class HomeFeatureController(
                     updateDownloadUrl = info.apkDownloadUrl
                     updateBannerText?.text = "Update tersedia: ${info.latestTag} (terpasang v${BuildConfig.VERSION_NAME})"
                     updateBannerCard?.visibility = View.VISIBLE
+                    showUpdateAvailablePopup(info)
                 }
             }
             val detected = withContext(Dispatchers.IO) {

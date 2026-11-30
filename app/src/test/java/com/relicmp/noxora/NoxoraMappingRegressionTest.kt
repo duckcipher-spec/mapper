@@ -67,6 +67,8 @@ class NoxoraMappingRegressionTest {
         assertEquals(ValidationResult.Valid, validator.validateKeyAssignment(profile, "node-r", 46))
         val updated = profile.copy(nodes = profile.nodes.map { it.copy(keyCode = 46) })
         assertEquals("C", KeyCodeFormatter.labelFor(updated.nodes.first().keyCode))
+        assertEquals(24, KeyCodeFormatter.fromAndroidKeyCode(android.view.KeyEvent.KEYCODE_O))
+        assertEquals("O", KeyCodeFormatter.labelFor(24))
 
         val json = serializer.exportToJson(updated)
         val imported = serializer.importFromJson(json)
